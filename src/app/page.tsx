@@ -24,10 +24,10 @@ export default async function Home() {
                 <Image
                   src="/ana-sayfa-logo.webp"
                   alt="Tek Lezzet"
-                  width={1000}
-                  height={400}
+                  width={520}
+                  height={288}
                   className="h-40 sm:h-52 lg:h-72 w-auto mx-auto lg:mx-0"
-                  priority
+                  sizes="(max-width: 640px) 280px, (max-width: 1024px) 360px, 520px"
                 />
 
                 {/* Tek Lezzet Trendyol'da Banner */}
@@ -44,6 +44,7 @@ export default async function Home() {
                     width={100}
                     height={32}
                     className="h-8 w-auto"
+                    sizes="100px"
                   />
                   <div className="flex flex-col leading-tight">
                     <span className="text-base font-semibold text-gray-900">
@@ -116,7 +117,6 @@ export default async function Home() {
                   fill
                   className="object-contain drop-shadow-[0_10px_18px_rgba(0,0,0,0.06)]"
                   sizes="(min-width: 768px) 33vw, 100vw"
-                  priority
                 />
               </div>
               <div className="p-6 flex-1 space-y-2">
@@ -264,15 +264,15 @@ export default async function Home() {
                   className="bg-gray-50 rounded-xl overflow-hidden shadow-md hover:shadow-lg transition-shadow flex flex-col"
                 >
                   <div
-                    className={`aspect-video bg-gradient-to-br ${gradient} flex items-center justify-center overflow-hidden`}
+                    className={`relative aspect-video bg-gradient-to-br ${gradient} flex items-center justify-center overflow-hidden`}
                   >
                     {recipe.imageUrl ? (
                       <Image
                         src={recipe.imageUrl}
                         alt={recipe.title}
-                        width={600}
-                        height={400}
-                        className="w-full h-full object-cover"
+                        fill
+                        className="object-cover"
+                        sizes="(min-width: 768px) 33vw, 100vw"
                       />
                     ) : (
                       <svg
