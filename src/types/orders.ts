@@ -17,8 +17,12 @@ export type Order = {
   payment_method: PaymentMethod;
   status: OrderStatus;
   total_price: number;
+  /** Müşteriden tahsil edilen kargo snapshot (0/100). NULL: migration öncesi */
+  shipping_fee?: number | null;
   campaign_code?: string | null;
   discount_amount?: number | null;
+  online_payment_discount_amount?: number | null;
+  online_payment_discount_percent?: number | null;
   // Optional shipping fields (populated once shipment is created)
   shipping_carrier?: string | null;
   shipping_tracking_number?: string | null;

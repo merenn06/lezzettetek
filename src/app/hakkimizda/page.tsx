@@ -197,7 +197,7 @@ export default function Hakkimizda() {
             </div>
             
             <p className="text-gray-700 leading-relaxed mb-6 text-lg">
-              Tek Lezzet, Tarım ve Orman Bakanlığı'na kayıtlı bir işletme olarak,
+              Tek Lezzet, Tarım ve Orman Bakanlığı&apos;na kayıtlı bir işletme olarak,
               gıda güvenliği ve ilgili mevzuatlara uygun şekilde üretim yapmaktadır.
             </p>
 

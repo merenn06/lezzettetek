@@ -8,17 +8,24 @@ import {
   TurnstileVerificationError,
   verifyTurnstileToken,
 } from "@/lib/turnstile/verify";
-import { sendOrderConfirmationEmail } from "@/lib/mailer";
+import { dispatchEmailsAfterOrderCreate } from "@/lib/email/dispatch-order-emails";
 import { captureOrderAttributionFromRequest } from "@/lib/meta/order-attribution";
 import { saveOrderAttributionWithTimeout } from "@/lib/meta/order-attribution-db";
 import { sendOrderPurchaseCapi } from "@/lib/meta/send-order-purchase-capi";
 import { supabase } from "@/lib/supabaseClient";
-import { calculateCodFee, calculateShipping } from "@/lib/shipping";
+import { computeOrderTotals } from "@/lib/shipping/order-totals";
 import {
-  calculateCouponDiscount,
-  normalizeCoupon,
-  roundCurrency,
-} from "@/lib/coupons";
+  fetchOnlinePaymentDiscountSettings,
+  resolveOnlinePaymentDiscountParams,
+} from "@/lib/payment/online-discount-settings";
+import { resolveCustomBoxesFromPayload } from "@/lib/custom-box/resolve-order";
+import type { CustomBoxOrderPayload } from "@/types/custom-box";
+import { isCustomBoxLocalPreview } from "@/lib/custom-box/preview";
+import { isOnlinePaymentDiscountLocalPreview } from "@/lib/payment/online-discount-preview";
+import { expireStalePendingPaymentOrders } from "@/lib/custom-box/expire-pending-payment";
+import { validateAggregatedSourceStock } from "@/lib/custom-box/aggregate-stock";
+import { buildOrderFinancialSummaryFromTotals } from "@/lib/orders/order-financial-summary";
+import { buildMetaPurchaseItemsFromCheckout } from "@/lib/analytics/order-purchase-lines";
 
 type CheckoutRequestBody = {
   customer_name: string;
@@ -43,6 +50,7 @@ type CheckoutRequestBody = {
     unit_price: number;
     quantity: number;
   }>;
+  custom_boxes?: CustomBoxOrderPayload[];
 };
 
 function validateRequest(body: any): asserts body is CheckoutRequestBody {
@@ -70,8 +78,16 @@ function validateRequest(body: any): asserts body is CheckoutRequestBody {
     }
   }
 
-  if (!Array.isArray(body.items) || body.items.length === 0) {
-    throw new Error("Geçersiz istek: 'items' dizisi boş olamaz.");
+  if (!Array.isArray(body.items)) {
+    throw new Error("Geçersiz istek: 'items' bir dizi olmalı.");
+  }
+
+  const customBoxesInput = Array.isArray((body as CheckoutRequestBody).custom_boxes)
+    ? (body as CheckoutRequestBody).custom_boxes!
+    : [];
+
+  if (body.items.length === 0 && customBoxesInput.length === 0) {
+    throw new Error("Geçersiz istek: sepette ürün veya kutu bulunmalı.");
   }
 
   for (const [index, item] of body.items.entries()) {
@@ -124,8 +140,33 @@ function validateRequest(body: any): asserts body is CheckoutRequestBody {
 }
 
 export async function POST(req: Request) {
+  if (isCustomBoxLocalPreview()) {
+    return NextResponse.json(
+      { success: false, error: "Önizleme modunda sipariş oluşturulamaz." },
+      { status: 403 }
+    );
+  }
+
   try {
     const body = (await req.json()) as unknown;
+
+    const earlyPayment =
+      body && typeof body === "object"
+        ? (body as CheckoutRequestBody).payment_method
+        : null;
+    if (
+      isOnlinePaymentDiscountLocalPreview() &&
+      earlyPayment === "iyzico"
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            "Online ödeme indirimi önizleme modunda indirimli sipariş oluşturulamaz.",
+        },
+        { status: 403 }
+      );
+    }
 
     const turnstileToken =
       body && typeof body === "object"
@@ -140,6 +181,14 @@ export async function POST(req: Request) {
     await verifyTurnstileToken(turnstileToken, clientIp);
 
     validateRequest(body);
+
+    if (supabase) {
+      try {
+        await expireStalePendingPaymentOrders(supabase);
+      } catch (expireErr) {
+        console.warn("[orders-api] expire stale pending_payment:", expireErr);
+      }
+    }
 
     const {
       customer_name,
@@ -157,6 +206,7 @@ export async function POST(req: Request) {
       invoice_tax_office = null,
       couponCode = null,
       items,
+      custom_boxes: rawCustomBoxes = [],
     } = body as CheckoutRequestBody;
 
     // Validate and normalize shipping_payment_type
@@ -178,15 +228,42 @@ export async function POST(req: Request) {
       normalized_shipping_payment_type: shipping_payment_type,
     });
 
-    const mappedItems = await resolveOrderItemsFromDatabase(items);
+    const resolvedBoxes = await resolveCustomBoxesFromPayload(
+      Array.isArray(rawCustomBoxes) ? rawCustomBoxes : []
+    );
 
-    const subtotal = mappedItems.reduce((sum, item) => sum + item.unit_price * item.quantity, 0);
-    const shippingFee = calculateShipping(subtotal);
+    const mappedItems =
+      items.length > 0 ? await resolveOrderItemsFromDatabase(items) : [];
+
+    if (mappedItems.length === 0 && resolvedBoxes.length === 0) {
+      throw new Error("Sepetinizde ürün veya kutu bulunmuyor.");
+    }
+
+    if (supabase) {
+      await validateAggregatedSourceStock(supabase, mappedItems, resolvedBoxes);
+    }
+
+    const productSubtotal = mappedItems.reduce(
+      (sum, item) => sum + item.unit_price * item.quantity,
+      0
+    );
+    const boxSubtotal = resolvedBoxes.reduce((sum, box) => sum + box.finalPrice, 0);
+    const subtotal = productSubtotal + boxSubtotal;
     const isCOD = payment_method === "kapida" || payment_method === "cod";
-    const codFee = calculateCodFee(isCOD);
-    const normalizedCoupon = normalizeCoupon(couponCode);
-    const couponResult = calculateCouponDiscount(subtotal + shippingFee, normalizedCoupon);
-    const totalPrice = roundCurrency(couponResult.totalAfterDiscount + codFee);
+    const onlineSettings = await fetchOnlinePaymentDiscountSettings();
+    const onlineDiscount = resolveOnlinePaymentDiscountParams(
+      payment_method,
+      onlineSettings
+    );
+    const previewTotals = computeOrderTotals({
+      productSubtotal: subtotal,
+      couponCode,
+      isCod: isCOD,
+      paymentMethod: payment_method,
+      onlinePaymentDiscount: onlineDiscount,
+    });
+    const totalPrice = previewTotals.total;
+    const financialSummary = buildOrderFinancialSummaryFromTotals(previewTotals, subtotal);
 
     const orderData: CreateOrderInput = {
       customer_name,
@@ -202,11 +279,10 @@ export async function POST(req: Request) {
       invoice_company_name,
       invoice_tax_number,
       invoice_tax_office,
-      campaign_code: couponResult.normalizedCoupon,
-      discount_amount: couponResult.discountAmount,
+      campaign_code: previewTotals.normalizedCoupon,
     };
 
-    const { orderId } = await createOrderWithItems(orderData, mappedItems);
+    const { orderId } = await createOrderWithItems(orderData, mappedItems, resolvedBoxes);
 
     const clientEventSourceUrl =
       body && typeof body === "object" && typeof (body as CheckoutRequestBody).meta_event_source_url === "string"
@@ -250,34 +326,24 @@ export async function POST(req: Request) {
           city,
           district,
         },
-        items: mappedItems.map((item) => ({
-          product_id: item.product_id,
-          quantity: item.quantity,
-          unit_price: item.unit_price,
-        })),
+        items: buildMetaPurchaseItemsFromCheckout(
+          mappedItems.map((item) => ({
+            product_id: item.product_id,
+            quantity: item.quantity,
+            unit_price: item.unit_price,
+            product_name: item.product_name,
+          })),
+          resolvedBoxes
+        ),
         snapshot: attribution,
         requireDbClaim: false,
       });
     }
 
-    // Send confirmation email if email is provided
-    if (email) {
-      try {
-        await sendOrderConfirmationEmail({
-          to: email,
-          orderId,
-          customerName: customer_name,
-          totalPrice,
-          items: mappedItems.map((item) => ({
-            product_name: item.product_name,
-            quantity: item.quantity,
-            unit_price: item.unit_price,
-          })),
-        });
-      } catch (mailErr) {
-        // Log email error but don't fail the order creation
-        console.error("[order-confirmation-mail] failed:", mailErr);
-      }
+    try {
+      await dispatchEmailsAfterOrderCreate(orderId, payment_method);
+    } catch (mailErr) {
+      console.error("[order-confirmation-mail] failed:", mailErr);
     }
 
     return NextResponse.json(

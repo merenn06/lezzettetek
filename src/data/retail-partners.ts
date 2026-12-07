@@ -1,0 +1,21 @@
+/** Anlaşmalı market ve iş ortakları — logo yolları public kökünden. */
+export const RETAIL_PARTNERS = [
+  { name: 'Carrefour', src: '/carrefour-new-seeklogo.webp' },
+  { name: 'Migros', src: '/migros.webp' },
+  { name: 'Çağrı Hipermarket', src: '/cagri-hipermarket-seeklogo.webp' },
+  { name: 'Kim Market', src: '/kim-market-seeklogo.webp' },
+  { name: 'Onur', src: '/onur.webp' },
+  { name: 'Özkuruşlar', src: '/ozkuruslar.webp' },
+  { name: 'Showmar', src: '/showmar.webp' },
+  { name: 'Biçen', src: '/bicen.webp' },
+  { name: 'Sarıyer Market', src: '/sariyermarket.webp' },
+  { name: 'Gurme Garaj', src: '/gurmegarajlogo.webp' },
+  { name: 'Şok Market', src: '/sok-super-market-seeklogo.webp' },
+  { name: 'Nezih Gurme', src: '/nezihgurme.webp' },
+  { name: 'Köylüce', src: '/koyluce.webp' },
+  { name: 'Develi Restaurant', src: '/develi-restaurant-seeklogo.webp' },
+  { name: 'Volkan Arpacı', src: '/volkanarpaci.webp' },
+  { name: 'Titanic', src: '/titanic-logo_2020-08-12T20_08_57.656924.webp' },
+  { name: 'Ekol', src: '/ekol.webp' },
+  { name: 'Fil Catering', src: '/filcatering.webp' },
+] as const;

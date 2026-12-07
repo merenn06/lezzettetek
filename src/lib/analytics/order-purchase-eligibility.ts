@@ -4,6 +4,7 @@ export type OrderPurchaseEligibilityInput = {
   status?: string | null;
   payment_method?: string | null;
   payment_status?: string | null;
+  payment_error_message?: string | null;
 };
 
 export function parseOrderTotalPrice(
@@ -26,6 +27,11 @@ export function shouldSendBrowserPurchaseEvent(
 
   const status = order.status ?? "";
   if (status === "iptal" || status === "payment_failed") {
+    return false;
+  }
+
+  const errorMsg = String(order.payment_error_message ?? "").toLowerCase();
+  if (errorMsg.includes("paid_price_mismatch")) {
     return false;
   }
 

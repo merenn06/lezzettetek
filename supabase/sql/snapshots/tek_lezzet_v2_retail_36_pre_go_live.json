@@ -1,0 +1,293 @@
+{
+  "generatedAt": "2026-12-07T13:50:18.344Z",
+  "rows": [
+    {
+      "product_id": "2e165069-1caf-49b2-aef2-a3bc2aa5d2e7",
+      "slug": "urun-ithal-enginar",
+      "price_before": 545,
+      "new_price": 605,
+      "compare_at_price": null,
+      "unit_price_text": ""
+    },
+    {
+      "product_id": "d1870dec-23c6-49bf-bd12-d81e7f5aefcb",
+      "slug": "urun-kucuk-enginar-ithal",
+      "price_before": 445,
+      "new_price": 515,
+      "compare_at_price": null,
+      "unit_price_text": ""
+    },
+    {
+      "product_id": "1701604c-5e02-4d30-86c3-a9a8f23f4cd1",
+      "slug": "urun-besli-enginar",
+      "price_before": 445,
+      "new_price": 455,
+      "compare_at_price": null,
+      "unit_price_text": ""
+    },
+    {
+      "product_id": "f94a9b17-f6d7-4fcd-b20a-4ebb0a69317e",
+      "slug": "urun-tek-enginar",
+      "price_before": 295,
+      "new_price": 405,
+      "compare_at_price": null,
+      "unit_price_text": ""
+    },
+    {
+      "product_id": "ea1a19ad-f1c6-48a1-9e87-997e6970eec3",
+      "slug": "byk-sapsz-enginar-kalbi",
+      "price_before": 545,
+      "new_price": 645,
+      "compare_at_price": 399.95,
+      "unit_price_text": ""
+    },
+    {
+      "product_id": "d81b60e4-770c-4db9-8904-859534233340",
+      "slug": "urun-buyuk-sapli-kalp",
+      "price_before": 495,
+      "new_price": 645,
+      "compare_at_price": 399.95,
+      "unit_price_text": ""
+    },
+    {
+      "product_id": "36dc64a4-581e-478a-8379-789921516515",
+      "slug": "urun-sapsiz-kalp",
+      "price_before": 445,
+      "new_price": 535,
+      "compare_at_price": 349.95,
+      "unit_price_text": ""
+    },
+    {
+      "product_id": "bcbef6a8-6bb8-46a3-8048-3b37f1ffffd3",
+      "slug": "dogranmis_enginar",
+      "price_before": 345,
+      "new_price": 415,
+      "compare_at_price": 249.95,
+      "unit_price_text": null
+    },
+    {
+      "product_id": "106dcb15-bf8e-433f-8abc-356348580231",
+      "slug": "urun-tekli-kucuk-baklali-enginar",
+      "price_before": 445,
+      "new_price": 535,
+      "compare_at_price": null,
+      "unit_price_text": null
+    },
+    {
+      "product_id": "6bed357b-3db5-46d5-9b7c-d5c7aaf7944f",
+      "slug": "urun-tekli-buyuk-baklali-enginar",
+      "price_before": 545,
+      "new_price": 545,
+      "compare_at_price": null,
+      "unit_price_text": null
+    },
+    {
+      "product_id": "0b30e100-e487-4352-9aba-7b2d395e60b1",
+      "slug": "tekli-enginar-salatasi",
+      "price_before": 400,
+      "new_price": 435,
+      "compare_at_price": null,
+      "unit_price_text": null
+    },
+    {
+      "product_id": "75756e49-1644-4aa2-a9c7-cbbb9a5cc8c5",
+      "slug": "urun-tekli-enginar-kalbi-salatasi",
+      "price_before": 400,
+      "new_price": 435,
+      "compare_at_price": null,
+      "unit_price_text": null
+    },
+    {
+      "product_id": "6d0ae88b-7ad2-43db-b740-13d5ca22a00c",
+      "slug": "urun-tekli-marine-enginar",
+      "price_before": 495,
+      "new_price": 495,
+      "compare_at_price": null,
+      "unit_price_text": null
+    },
+    {
+      "product_id": "5c7dfe5c-957d-4503-a9fe-d5b2daa0a465",
+      "slug": "urun-tekli-korili-marine-enginar",
+      "price_before": 495,
+      "new_price": 495,
+      "compare_at_price": null,
+      "unit_price_text": null
+    },
+    {
+      "product_id": "3820f2a4-3877-4345-a29b-fc2c3a03831c",
+      "slug": "urun-tekli-isli-enginar-kalbi",
+      "price_before": 495,
+      "new_price": 495,
+      "compare_at_price": null,
+      "unit_price_text": null
+    },
+    {
+      "product_id": "f96e0573-3ebe-44fb-aebd-97647cd5ca3c",
+      "slug": "urun-enginar-damitma-suyu-1lt",
+      "price_before": 295,
+      "new_price": 375,
+      "compare_at_price": null,
+      "unit_price_text": null
+    },
+    {
+      "product_id": "cd122fbb-3f97-4406-889f-971267b4d5f0",
+      "slug": "urun-tombul-bamya",
+      "price_before": 345,
+      "new_price": 375,
+      "compare_at_price": null,
+      "unit_price_text": null
+    },
+    {
+      "product_id": "0c5f4580-0d36-4157-ba3e-36d8f4005058",
+      "slug": "urun-kereviz",
+      "price_before": 495,
+      "new_price": 495,
+      "compare_at_price": null,
+      "unit_price_text": null
+    },
+    {
+      "product_id": "aa1de384-fa8d-4ef7-a261-700efbf9e7b3",
+      "slug": "urun-domates-sos",
+      "price_before": 295,
+      "new_price": 355,
+      "compare_at_price": null,
+      "unit_price_text": null
+    },
+    {
+      "product_id": "f599705f-7b36-4c35-bd00-33ff520bb6a5",
+      "slug": "urun-domates-biber-sos",
+      "price_before": 295,
+      "new_price": 375,
+      "compare_at_price": null,
+      "unit_price_text": null
+    },
+    {
+      "product_id": "bdff42a1-6b57-400d-a94b-5c517fd53f30",
+      "slug": "urun-kapya-biberli-domates-salcasi",
+      "price_before": 245,
+      "new_price": 325,
+      "compare_at_price": null,
+      "unit_price_text": null
+    },
+    {
+      "product_id": "b0929606-f857-4342-83ed-a8510342bbe1",
+      "slug": "urun-garnitur",
+      "price_before": 245,
+      "new_price": 325,
+      "compare_at_price": null,
+      "unit_price_text": null
+    },
+    {
+      "product_id": "4c575803-b69a-47fd-8b39-cca66afc4469",
+      "slug": "urun-bezelye",
+      "price_before": 245,
+      "new_price": 325,
+      "compare_at_price": null,
+      "unit_price_text": null
+    },
+    {
+      "product_id": "80838c61-bf6c-4d4c-9152-c1cbd709e55c",
+      "slug": "urun-tekli-misir",
+      "price_before": 245,
+      "new_price": 315,
+      "compare_at_price": null,
+      "unit_price_text": null
+    },
+    {
+      "product_id": "83a162ef-608b-40e7-8e7c-bf1eef5c1d2d",
+      "slug": "urun-teklibakla",
+      "price_before": 500,
+      "new_price": 500,
+      "compare_at_price": null,
+      "unit_price_text": null
+    },
+    {
+      "product_id": "d150a574-db38-48f3-8328-6bdeff2f20a9",
+      "slug": "urun-sarimsak",
+      "price_before": 295,
+      "new_price": 315,
+      "compare_at_price": null,
+      "unit_price_text": null
+    },
+    {
+      "product_id": "03e6c652-be4f-4b1d-80a5-483dfba37910",
+      "slug": "urun-borulce",
+      "price_before": 395,
+      "new_price": 415,
+      "compare_at_price": null,
+      "unit_price_text": null
+    },
+    {
+      "product_id": "09cbeddc-86c5-4599-a255-19b2c253bd40",
+      "slug": "urun-sevketibostan",
+      "price_before": 395,
+      "new_price": 395,
+      "compare_at_price": null,
+      "unit_price_text": ""
+    },
+    {
+      "product_id": "d362b3a4-a044-4a45-a408-e04d45ccbf1e",
+      "slug": "urun-tekli-bamya-tursusu",
+      "price_before": 345,
+      "new_price": 375,
+      "compare_at_price": null,
+      "unit_price_text": null
+    },
+    {
+      "product_id": "87dc7a4d-1e1e-4c4a-9c8b-f918eff31f6e",
+      "slug": "urun-tekli-erik-tursusu",
+      "price_before": 395,
+      "new_price": 445,
+      "compare_at_price": null,
+      "unit_price_text": null
+    },
+    {
+      "product_id": "b5e01373-9abb-49d7-8523-586c381849c9",
+      "slug": "urun-tekli-pancar-tursusu",
+      "price_before": 395,
+      "new_price": 395,
+      "compare_at_price": null,
+      "unit_price_text": null
+    },
+    {
+      "product_id": "b6069981-ae14-4315-8ce0-dd11a57fc3aa",
+      "slug": "urun-tekli-karisik-tursu",
+      "price_before": 395,
+      "new_price": 395,
+      "compare_at_price": null,
+      "unit_price_text": null
+    },
+    {
+      "product_id": "0cde0909-329f-4895-9bf3-ae9c52c612ab",
+      "slug": "urun-tekli-ceyhan-aci-biber-tursusu",
+      "price_before": 395,
+      "new_price": 445,
+      "compare_at_price": null,
+      "unit_price_text": null
+    },
+    {
+      "product_id": "65872265-e237-4c66-9da7-ff4c24a27894",
+      "slug": "urun-tekli-jalapeno-tursusu",
+      "price_before": 295,
+      "new_price": 315,
+      "compare_at_price": null,
+      "unit_price_text": null
+    },
+    {
+      "product_id": "121d4e3e-e5eb-49cc-a1bf-30d01928d3bd",
+      "slug": "urun-tekli-kornison-tursusu",
+      "price_before": 245,
+      "new_price": 315,
+      "compare_at_price": null,
+      "unit_price_text": null
+    },
+    {
+      "product_id": "b6417bbe-501b-4aca-abf3-f5a4cd517205",
+      "slug": "urun-tekli-sarimsak-tursusu",
+      "price_before": 245,
+      "new_price": 315,
+      "compare_at_price": null,
+      "unit_price_text": null
+    }
+  ]
+}

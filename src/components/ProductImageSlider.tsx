@@ -9,6 +9,10 @@ type ProductImageSliderProps = {
   sizes?: string;
   className?: string;
   imageClassName?: string;
+  /** Çoklu görselde alt nokta gezgini (ürün detayda thumbnail kullanılıyorsa false) */
+  showDotPager?: boolean;
+  activeIndex?: number;
+  onActiveIndexChange?: (index: number) => void;
 };
 
 export default function ProductImageSlider({
@@ -17,13 +21,21 @@ export default function ProductImageSlider({
   sizes,
   className,
   imageClassName,
+  showDotPager = true,
+  activeIndex: controlledIndex,
+  onActiveIndexChange,
 }: ProductImageSliderProps) {
   const normalizedImages = Array.isArray(images) ? images : [];
   const validImages = useMemo(
     () => normalizedImages.filter((img): img is string => !!img && img.trim().length > 0),
     [normalizedImages]
   );
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [uncontrolledIndex, setUncontrolledIndex] = useState(0);
+  const activeIndex = controlledIndex ?? uncontrolledIndex;
+  const setActiveIndex = (index: number) => {
+    onActiveIndexChange?.(index);
+    if (controlledIndex === undefined) setUncontrolledIndex(index);
+  };
 
   if (validImages.length <= 1) {
     const src = validImages[0];
@@ -53,6 +65,7 @@ export default function ProductImageSlider({
         className={imageClassName ?? 'object-cover'}
         loading="lazy"
       />
+      {showDotPager && (
       <div className="absolute bottom-2 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-white/80 px-2 py-1 shadow-sm">
         {validImages.map((_, index) => (
           <button
@@ -70,6 +83,7 @@ export default function ProductImageSlider({
           />
         ))}
       </div>
+      )}
     </div>
   );
 }

@@ -1,0 +1,117 @@
+'use client';
+
+import Link from 'next/link';
+import type { Product } from '@/types/product';
+import { getProductPromoBadge } from '@/lib/products/product-promo-badge';
+import ProductImageSlider from '@/components/ProductImageSlider';
+
+type RetailProductCardProps =
+  | {
+      variant?: 'retail';
+      product: Product;
+      formatPrice: (price: number) => string;
+      onAddToCart: (product: Product, event: React.MouseEvent<HTMLButtonElement>) => void;
+    }
+  | {
+      variant: 'wholesale';
+      product: Product;
+      onWholesaleQuote: () => void;
+    };
+
+export default function RetailProductCard(props: RetailProductCardProps) {
+  const { product } = props;
+  const isWholesale = props.variant === 'wholesale';
+
+  const promoBadge = !isWholesale ? getProductPromoBadge(product) : null;
+  const hasPrice = !isWholesale && typeof product.price === 'number';
+  const compareAt =
+    !isWholesale && typeof product.compare_at_price === 'number' ? product.compare_at_price : null;
+  const hasDiscount = hasPrice && compareAt != null && compareAt > product.price;
+  const detailHref = isWholesale ? `/toptan/${product.slug}` : `/urunlerimiz/${product.slug}`;
+
+  return (
+    <article className="group flex h-full flex-col bg-white">
+      <div className="relative aspect-square w-full overflow-hidden bg-white">
+        <Link href={detailHref} className="absolute inset-0 flex items-center justify-center p-2 md:p-3">
+          {promoBadge && (
+            <span
+              className={`absolute left-0 top-2 z-10 rounded-r-full px-2.5 py-0.5 text-[10px] font-semibold tracking-wide text-white md:text-[11px] ${
+                promoBadge.label === '4 AL 3 ÖDE' ? 'bg-[#B59A62]' : 'bg-[#35452E]'
+              }`}
+            >
+              {promoBadge.label}
+            </span>
+          )}
+          {product.image_url || product.image_url_2 ? (
+            <ProductImageSlider
+              images={[product.image_url, product.image_url_2]}
+              alt={product.name}
+              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+              className="h-full w-full"
+              imageClassName="object-contain transition-transform duration-300 group-hover:scale-[1.02]"
+            />
+          ) : (
+            <span className="text-sm text-[#242424]/35">Görsel yok</span>
+          )}
+        </Link>
+      </div>
+
+      <div className="flex min-h-0 flex-1 flex-col pt-3 pb-1 md:pt-4">
+        {hasPrice && !isWholesale && (
+          <div className="flex flex-wrap items-baseline gap-2">
+            {hasDiscount && (
+              <span className="text-sm text-[#242424]/45 line-through">
+                {props.formatPrice(compareAt!)} ₺
+              </span>
+            )}
+            <p className="text-xl font-bold tracking-tight text-[#242424] md:text-2xl">
+              {props.formatPrice(product.price)} ₺
+            </p>
+          </div>
+        )}
+        <Link
+          href={detailHref}
+          className={`block min-h-[3.6rem] flex-1 ${hasPrice ? 'mt-1.5' : 'mt-1.5 md:mt-0'}`}
+        >
+          <h3 className="line-clamp-3 text-base font-semibold leading-snug text-[#242424] transition-colors group-hover:text-[#35452E]">
+            {product.name}
+          </h3>
+        </Link>
+
+        {isWholesale ? (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              props.onWholesaleQuote();
+            }}
+            className="mt-3 flex w-full min-h-[44px] items-center justify-center rounded-lg bg-[#35452E] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#2a3724] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#35452E] focus-visible:ring-offset-2"
+          >
+            Toptan Teklif Al
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              props.onAddToCart(product, e);
+            }}
+            className="mt-3 flex w-full min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#35452E] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#2a3724] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#35452E] focus-visible:ring-offset-2"
+            aria-label={`${product.name} sepete ekle`}
+          >
+            <svg className="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"
+              />
+            </svg>
+            Sepete Ekle
+          </button>
+        )}
+      </div>
+    </article>
+  );
+}

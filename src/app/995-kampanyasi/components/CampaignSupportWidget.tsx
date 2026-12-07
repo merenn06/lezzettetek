@@ -136,7 +136,7 @@ export default function CampaignSupportWidget() {
           role="dialog"
           aria-labelledby="campaign-support-title"
           aria-describedby="campaign-support-desc"
-          className="w-[min(100vw-2rem,18rem)] rounded-2xl border border-green-100 bg-[#fffef9] p-4 shadow-xl shadow-green-900/10"
+          className="w-[min(100vw-2rem,18rem)] rounded-lg border border-[#E8E2D8] bg-white p-4"
         >
           <p id="campaign-support-title" className="text-sm font-bold text-gray-900 leading-snug">
             Sipariş vermekte sorun mu yaşıyorsunuz?
@@ -170,7 +170,7 @@ export default function CampaignSupportWidget() {
         onClick={toggleOpen}
         aria-label="Canlı destek ve sipariş yardımı"
         aria-expanded={isOpen}
-        className="group flex items-center gap-2 rounded-full bg-green-700 py-2.5 pl-3 pr-3.5 text-white shadow-lg shadow-green-900/20 transition-transform duration-300 hover:bg-green-800 focus:outline-none focus:ring-2 focus:ring-green-600 focus:ring-offset-2 active:scale-[0.98] sm:pr-4"
+        className="group flex items-center gap-2 rounded-full border border-[#E8E2D8] bg-white py-2 pl-3 pr-3.5 text-[#35452E] transition-transform duration-300 hover:bg-[#F7F3E8] focus:outline-none focus:ring-2 focus:ring-[#35452E] focus:ring-offset-2 active:scale-[0.98] sm:pr-4"
       >
         <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15">
           <WhatsAppIcon className="h-5 w-5" />

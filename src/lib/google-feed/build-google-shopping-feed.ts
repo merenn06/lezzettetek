@@ -1,4 +1,5 @@
 import { isRetailStoreProduct } from "@/lib/products/retail-store";
+import { CUSTOM_BOX_PLACEHOLDER_PRODUCT_ID } from "@/lib/custom-box/defaults";
 import {
   escapeXml,
   formatGooglePriceTry,
@@ -105,6 +106,15 @@ export function buildGoogleShoppingFeed(
   for (const product of products) {
     const slug = product.slug?.trim() ?? "";
     const productId = product.id;
+
+    if (String(productId) === CUSTOM_BOX_PLACEHOLDER_PRODUCT_ID) {
+      excluded.push({
+        slug: slug || String(productId),
+        productId,
+        reason: "not_retail_store",
+      });
+      continue;
+    }
 
     const channel = product.sales_channel === "campaign_995" ? "campaign_995" : "retail";
     if (!isRetailStoreProduct({ sales_channel: channel, slug })) {

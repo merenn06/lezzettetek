@@ -4,21 +4,62 @@ import { useState, FormEvent, useEffect, useRef } from 'react';
 import { useCart } from '@/contexts/CartContext';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { calculateCodFee, calculateShipping } from '@/lib/shipping';
-import {
-  COUPON_CODE,
-  calculateCouponDiscount,
-  normalizeCoupon,
-  roundCurrency,
-} from '@/lib/coupons';
+import { COUPON_CODE, normalizeCoupon } from '@/lib/coupons';
+import { computeOrderTotals } from '@/lib/shipping/order-totals';
 import { META_EVENT_NAMES } from '@/lib/meta/constants';
 import { buildMetaEventId } from '@/lib/meta/eventId';
 import { trackBrowserEvent } from '@/lib/meta/track-browser-event';
 import CheckoutOrderSummary from './CheckoutOrderSummary';
+import {
+  useOnlinePaymentDiscountConfig,
+  useOnlinePaymentDiscountParams,
+} from '@/components/payment/OnlinePaymentDiscountNotice';
 import CheckoutTurnstile, { type CheckoutTurnstileRef } from './CheckoutTurnstile';
+import CheckoutProgressSteps from '@/components/checkout/CheckoutProgressSteps';
+import { useSiteHeaderOffset } from '@/components/urunlerimiz/product-detail/useSiteHeaderOffset';
+import { sendGa4BeginCheckout, tryGa4 } from '@/lib/analytics/ga4-ecommerce';
+import {
+  metaContentIdsFromCustomBoxes,
+  metaUniqueContentIds,
+} from '@/lib/meta/custom-box-tracking-ids';
 
 const META_PIXEL_READY_EVENT = 'meta-pixel-ready';
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? '';
+
+const inputClass = (hasError: boolean) =>
+  `w-full min-h-[48px] rounded-lg border px-4 py-2.5 text-[#242424] focus:border-[#35452E] focus:outline-none focus:ring-2 focus:ring-[#35452E]/25 ${
+    hasError ? 'border-red-500' : 'border-[#E8E2D8]'
+  }`;
+
+const textareaClass = (hasError: boolean) =>
+  `w-full rounded-lg border px-4 py-3 text-[#242424] focus:border-[#35452E] focus:outline-none focus:ring-2 focus:ring-[#35452E]/25 ${
+    hasError ? 'border-red-500' : 'border-[#E8E2D8]'
+  }`;
+
+const paymentOptionClass = (selected: boolean) =>
+  `flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors ${
+    selected ? 'border-[#35452E] bg-[#F7F3E8]' : 'border-[#E8E2D8] bg-white'
+  }`;
+
+function CheckoutSection({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="rounded-lg border border-[#E8E2D8] bg-white p-5 md:p-6 lg:p-5">
+      <h2 className="mb-4 font-playfair text-xl font-semibold text-[#242424] md:text-[1.35rem] lg:mb-3">
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+const radioClass =
+  'mt-1 h-4 w-4 shrink-0 border-[#E8E2D8] text-[#35452E] accent-[#35452E] focus:ring-[#35452E]';
 
 function resolveNonIyzicoPaymentMethod(
   formPaymentMethod: string
@@ -47,7 +88,10 @@ function executeScripts(container: HTMLElement) {
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { items, getTotalPrice, clearCart } = useCart();
+  const { items, customBoxes, getTotalPrice, clearCart } = useCart();
+  const headerOffset = useSiteHeaderOffset();
+  /** Header ölçülene kadar güvenli varsayılan — sticky top sıfır kalmasın */
+  const stickyTop = (headerOffset > 0 ? headerOffset : 88) + 12;
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [apiError, setApiError] = useState<string | null>(null);
@@ -61,6 +105,7 @@ export default function CheckoutPage() {
   const initiateCheckoutTrackedRef = useRef(false);
   const initiateCheckoutEventIdRef = useRef<string | null>(null);
   const turnstileRef = useRef<CheckoutTurnstileRef>(null);
+  const submitLockRef = useRef(false);
 
   // Form state
   const [formData, setFormData] = useState({
@@ -99,38 +144,69 @@ export default function CheckoutPage() {
   };
 
   const subtotal = getTotalPrice();
-  const shipping = calculateShipping(subtotal);
   const isCodPayment = formData.paymentMethod === 'kapida-odeme';
-  const codFee = calculateCodFee(isCodPayment);
-  const baseTotal = subtotal + shipping;
-  const couponResult = calculateCouponDiscount(baseTotal, appliedCoupon);
-  const discountAmount = couponResult.discountAmount;
-  const total = roundCurrency(couponResult.totalAfterDiscount + codFee);
+  const isIyzicoPayment = formData.paymentMethod === 'siteden-odeme';
+  const { marketingLine: onlineMarketingLine, active: onlinePromoActive } =
+    useOnlinePaymentDiscountConfig();
+  const onlineDiscountParams = useOnlinePaymentDiscountParams();
+  const orderTotals = computeOrderTotals({
+    productSubtotal: subtotal,
+    couponCode: appliedCoupon,
+    isCod: isCodPayment,
+    paymentMethod: isIyzicoPayment
+      ? 'iyzico'
+      : formData.paymentMethod === 'havale-odeme'
+        ? 'havale'
+        : isCodPayment
+          ? 'kapida'
+          : null,
+    onlinePaymentDiscount: isIyzicoPayment ? onlineDiscountParams : null,
+  });
+  const shipping = orderTotals.shippingFee;
+  const discountAmount = orderTotals.discountAmount;
+  const onlinePaymentDiscountAmount = orderTotals.onlinePaymentDiscountAmount;
+  const codFee = orderTotals.codFee;
+  const total = orderTotals.total;
 
   useEffect(() => {
-    if (items.length === 0) return;
+    if (items.length === 0 && customBoxes.length === 0) return;
+
+    const contentIds = [
+      ...items.map((item) => item.product.id).filter(Boolean),
+      ...metaContentIdsFromCustomBoxes(customBoxes),
+    ];
+    const metaContentIds = metaUniqueContentIds(contentIds);
+    const numItems =
+      items.reduce((sum, item) => sum + item.quantity, 0) +
+      customBoxes.reduce((sum, box) => sum + box.capacity, 0);
+    const value = subtotal;
+
+    if (metaContentIds.length === 0 || numItems <= 0 || value <= 0) return;
+
+    const ga4Items = [
+      ...items.map((item) => ({
+        item_id: item.product.id,
+        item_name: item.product.name,
+        price: item.product.price || 0,
+        quantity: item.quantity,
+      })),
+      ...customBoxes.map((box) => ({
+        item_id: `custom_box_${box.id}`,
+        item_name: box.label,
+        price: box.finalPrice,
+        quantity: 1,
+      })),
+    ];
 
     const tryTrackInitiateCheckout = (): boolean => {
       if (initiateCheckoutTrackedRef.current) return true;
-
-      const contentIds = items
-        .map((item) => item.product.id)
-        .filter((id): id is string => Boolean(id));
-      if (contentIds.length === 0) return false;
-
-      const numItems = items.reduce((sum, item) => sum + item.quantity, 0);
-      if (numItems <= 0) return false;
-
-      // Product/cart subtotal only — excludes shipping, COD fee, and coupon discount.
-      const value = subtotal;
-      if (value <= 0) return false;
 
       if (typeof window === 'undefined' || !window.fbq) return false;
 
       if (!initiateCheckoutEventIdRef.current) {
         initiateCheckoutEventIdRef.current = buildMetaEventId(
           META_EVENT_NAMES.INITIATE_CHECKOUT,
-          `${contentIds.join('_')}_${Date.now()}`
+          `${metaContentIds.join('_')}_${Date.now()}`
         );
       }
 
@@ -140,7 +216,7 @@ export default function CheckoutPage() {
         META_EVENT_NAMES.INITIATE_CHECKOUT,
         eventId,
         {
-          content_ids: contentIds,
+          content_ids: metaContentIds,
           content_type: 'product',
           num_items: numItems,
           value,
@@ -151,6 +227,9 @@ export default function CheckoutPage() {
 
       if (tracked) {
         initiateCheckoutTrackedRef.current = true;
+        tryGa4((gtag) => {
+          sendGa4BeginCheckout(gtag, { value, items: ga4Items });
+        });
       }
       return tracked;
     };
@@ -175,7 +254,7 @@ export default function CheckoutPage() {
       window.removeEventListener(META_PIXEL_READY_EVENT, onPixelReady);
       window.clearInterval(timer);
     };
-  }, [items, subtotal]);
+  }, [items, customBoxes, subtotal]);
 
   // Render iyzico form content when available
   useEffect(() => {
@@ -284,15 +363,40 @@ export default function CheckoutPage() {
     }
 
     setErrors(newErrors);
+    if (Object.keys(newErrors).length > 0) {
+      const fieldOrder = [
+        'fullName',
+        'phone',
+        'email',
+        'addressLine',
+        'city',
+        'district',
+        'companyName',
+        'taxNumber',
+        'taxOffice',
+        'termsAccepted',
+        'privacyAccepted',
+      ];
+      const first = fieldOrder.find((k) => newErrors[k]);
+      const el = first ? document.getElementById(first) : null;
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el?.focus();
+    }
     return Object.keys(newErrors).length === 0;
   };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
 
+    if (submitLockRef.current || isSubmitting) {
+      return;
+    }
+
     if (!validateForm()) {
       return;
     }
+
+    submitLockRef.current = true;
 
     if (!TURNSTILE_SITE_KEY) {
       setApiError('Güvenlik doğrulaması yapılandırılmamış. Sipariş gönderilemez.');
@@ -314,6 +418,7 @@ export default function CheckoutPage() {
       );
       turnstileRef.current?.reset();
       setIsSubmitting(false);
+      submitLockRef.current = false;
       return;
     }
 
@@ -358,6 +463,13 @@ export default function CheckoutPage() {
             unit_price: item.product.price || 0,
             quantity: item.quantity,
           })),
+          custom_boxes: customBoxes.map((box) => ({
+            sizeId: box.sizeId,
+            lines: box.lines.map((line) => ({
+              boxProductId: line.boxProductId,
+              quantity: line.quantity,
+            })),
+          })),
         };
 
         // Create order
@@ -397,6 +509,7 @@ export default function CheckoutPage() {
         setIyzicoFormContent(iyzicoResult.checkoutFormContent);
         setShowIyzicoForm(true);
         setIsSubmitting(false);
+        submitLockRef.current = false;
 
         // Scroll to form
         setTimeout(() => {
@@ -406,6 +519,7 @@ export default function CheckoutPage() {
         setApiError(error instanceof Error ? error.message : 'Ödeme başlatılırken bir hata oluştu');
         turnstileRef.current?.reset();
         setIsSubmitting(false);
+        submitLockRef.current = false;
       }
       return;
     }
@@ -414,6 +528,7 @@ export default function CheckoutPage() {
     if (!paymentMethod) {
       setApiError('Geçersiz ödeme yöntemi seçildi.');
       setIsSubmitting(false);
+      submitLockRef.current = false;
       return;
     }
 
@@ -442,6 +557,13 @@ export default function CheckoutPage() {
         product_name: item.product.name,
         unit_price: item.product.price || 0,
         quantity: item.quantity,
+      })),
+      custom_boxes: customBoxes.map((box) => ({
+        sizeId: box.sizeId,
+        lines: box.lines.map((line) => ({
+          boxProductId: line.boxProductId,
+          quantity: line.quantity,
+        })),
       })),
     };
 
@@ -486,6 +608,7 @@ export default function CheckoutPage() {
       turnstileRef.current?.reset();
     } finally {
       setIsSubmitting(false);
+      submitLockRef.current = false;
     }
   };
 
@@ -497,41 +620,38 @@ export default function CheckoutPage() {
     codFee,
     total,
     discountAmount,
+    onlinePaymentDiscountAmount,
+    onlinePaymentDiscountPercent: orderTotals.onlinePaymentDiscountPercent,
     couponInput,
     onCouponInputChange: setCouponInput,
     onApplyCoupon: handleApplyCoupon,
     appliedCoupon,
     couponError,
     onClearCouponError: () => setCouponError(null),
-    couponDiscountPercent: couponResult.discountPercent,
+    couponDiscountPercent: orderTotals.discountPercent,
     couponCodeLabel: COUPON_CODE,
     isSubmitting,
+    isIyzicoPayment,
     onSubmitClick: handleSubmit,
+    couponCodeForWhatsapp: appliedCoupon,
+    items,
+    customBoxes,
+    stickyTop,
   };
 
-  if (items.length === 0) {
+  if (items.length === 0 && customBoxes.length === 0) {
     return (
-      <main className="min-h-screen bg-gradient-to-b from-green-50 to-white py-12">
-        <div className="max-w-6xl mx-auto px-4">
-          <div className="bg-white rounded-2xl shadow-lg p-12 text-center">
-            <svg
-              className="w-24 h-24 mx-auto mb-6 text-gray-300"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"
-              />
-            </svg>
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">Sepetiniz boş</h2>
-            <p className="text-gray-600 mb-8">Ödeme yapmak için sepetinizde ürün bulunmalıdır.</p>
+      <main className="min-h-screen max-lg:overflow-x-clip bg-white pb-14 pt-6 md:pb-16 md:pt-8 lg:overflow-visible">
+        <div className="mx-auto w-full min-w-0 max-w-[1440px] px-4 md:px-6 lg:px-8">
+          <CheckoutProgressSteps current="checkout" />
+          <div className="flex flex-col items-center py-16 text-center md:py-20">
+            <h2 className="font-playfair text-2xl font-semibold text-[#242424]">Sepetiniz boş</h2>
+            <p className="mt-2 max-w-sm text-sm text-[#242424]/75">
+              Ödeme yapmak için sepetinizde ürün bulunmalıdır.
+            </p>
             <Link
               href="/cart"
-              className="inline-block px-8 py-4 bg-green-700 text-white rounded-xl font-semibold hover:bg-green-800 transition-colors"
+              className="mt-8 inline-flex min-h-[48px] w-full max-w-xs items-center justify-center rounded-lg bg-[#35452E] px-6 text-base font-semibold text-white transition-colors hover:bg-[#2a3724]"
             >
               Sepete Dön
             </Link>
@@ -543,21 +663,40 @@ export default function CheckoutPage() {
 
 
   return (
-    <main className="min-h-screen bg-gradient-to-b from-green-50 to-white py-12">
-      <div className="max-w-6xl mx-auto px-4">
-        {/* Page Header */}
-        <div className="mb-8">
-          <Link
-            href="/cart"
-            className="inline-flex items-center text-gray-600 hover:text-green-700 transition-colors mb-4"
-          >
-            <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-            </svg>
-            Sepete Geri Dön
-          </Link>
-          <h1 className="text-4xl md:text-5xl font-bold text-gray-900">Ödeme</h1>
-        </div>
+    <main className="min-h-screen max-lg:overflow-x-clip bg-white pb-14 pt-6 md:pb-16 md:pt-8 lg:overflow-visible">
+      <div className="mx-auto w-full min-w-0 max-w-[1440px] px-4 md:px-6 lg:px-8">
+        <nav aria-label="Breadcrumb" className="mb-5 text-sm text-[#242424] md:mb-6">
+          <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+            <li>
+              <Link href="/" className="transition-colors hover:text-[#35452E]">
+                Ana Sayfa
+              </Link>
+            </li>
+            <li aria-hidden className="text-[#242424]/40">
+              /
+            </li>
+            <li>
+              <Link href="/cart" className="transition-colors hover:text-[#35452E]">
+                Sepetim
+              </Link>
+            </li>
+            <li aria-hidden className="text-[#242424]/40">
+              /
+            </li>
+            <li className="font-medium text-[#35452E]" aria-current="page">
+              Ödeme
+            </li>
+          </ol>
+        </nav>
+
+        <CheckoutProgressSteps current="checkout" />
+
+        <header className="mb-6 md:mb-8">
+          <h1 className="scroll-mt-24 font-playfair text-[1.75rem] font-semibold text-[#242424] md:text-4xl">
+            Teslimat ve Ödeme
+          </h1>
+          <p className="mt-2 text-sm text-[#242424]/75">Üye olmadan güvenle sipariş verebilirsiniz.</p>
+        </header>
 
         {/* Success Alert */}
         {successMessage && (
@@ -599,100 +738,86 @@ export default function CheckoutPage() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Checkout Form — DOM first: mobile top-to-bottom; lg grid col 1 */}
-          <div className="lg:col-span-2">
-            <form id="checkout-form" onSubmit={handleSubmit} className="space-y-6">
+        <div className="grid gap-10 lg:grid-cols-[minmax(0,65%)_minmax(280px,35%)] lg:items-stretch lg:gap-10">
+          <div className="min-w-0">
+            <form id="checkout-form" onSubmit={handleSubmit} className="space-y-6 lg:space-y-4">
               {/* 1. Contact Info */}
-              <div className="bg-white rounded-xl shadow-md p-6">
-                <h2 className="text-xl font-bold text-gray-900 mb-4">İletişim Bilgileri</h2>
-                <div className="space-y-4">
-                  <div>
-                    <label htmlFor="fullName" className="block text-sm font-medium text-gray-700 mb-1">
-                      Ad Soyad <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      id="fullName"
-                      name="fullName"
-                      value={formData.fullName}
-                      onChange={handleInputChange}
-                      className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 ${
-                        errors.fullName ? 'border-red-500' : 'border-gray-300'
-                      }`}
-                      placeholder="Adınız ve soyadınız"
-                    />
-                    {errors.fullName && (
-                      <p className="mt-1 text-sm text-red-500">{errors.fullName}</p>
-                    )}
+              <CheckoutSection title="İletişim Bilgileri">
+                <p className="mb-4 text-sm text-[#242424]/80 lg:mb-3 lg:hidden">
+                  Üye olmadan sipariş verebilirsiniz. Ad soyad ve cep telefonu zorunludur; e-posta
+                  isteğe bağlıdır.
+                </p>
+                <div className="space-y-4 lg:space-y-3">
+                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                    <div>
+                      <label htmlFor="fullName" className="mb-1 block text-sm font-medium text-[#242424]">
+                        Ad Soyad <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        id="fullName"
+                        name="fullName"
+                        autoComplete="name"
+                        value={formData.fullName}
+                        onChange={handleInputChange}
+                        className={inputClass(Boolean(errors.fullName))}
+                        placeholder="Adınız ve soyadınız"
+                      />
+                      {errors.fullName && (
+                        <p className="mt-1 text-sm text-red-500">{errors.fullName}</p>
+                      )}
+                    </div>
+
+                    <div>
+                      <label htmlFor="phone" className="mb-1 block text-sm font-medium text-[#242424]">
+                        Telefon Numarası <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="tel"
+                        id="phone"
+                        name="phone"
+                        inputMode="tel"
+                        autoComplete="tel"
+                        value={formData.phone}
+                        onChange={handleInputChange}
+                        className={inputClass(Boolean(errors.phone))}
+                        placeholder="05XX XXX XX XX"
+                      />
+                      {errors.phone && (
+                        <p className="mt-1 text-sm text-red-500">{errors.phone}</p>
+                      )}
+                    </div>
                   </div>
 
                   <div>
-                    <label htmlFor="phone" className="block text-sm font-medium text-gray-700 mb-1">
-                      Telefon Numarası <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="tel"
-                      id="phone"
-                      name="phone"
-                      value={formData.phone}
-                      onChange={handleInputChange}
-                      className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 ${
-                        errors.phone ? 'border-red-500' : 'border-gray-300'
-                      }`}
-                      placeholder="05XX XXX XX XX"
-                    />
-                    {errors.phone && (
-                      <p className="mt-1 text-sm text-red-500">{errors.phone}</p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
+                    <label htmlFor="email" className="mb-1 block text-sm font-medium text-[#242424]">
                       E-posta Adresi
                     </label>
                     <input
                       type="email"
                       id="email"
                       name="email"
+                      autoComplete="email"
                       value={formData.email}
                       onChange={handleInputChange}
-                      className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 ${
-                        errors.email ? 'border-red-500' : 'border-gray-300'
-                      }`}
-                      placeholder="ornek@email.com"
+                      className={inputClass(Boolean(errors.email))}
+                      placeholder="ornek@email.com (isteğe bağlı)"
                     />
                     {errors.email && (
                       <p className="mt-1 text-sm text-red-500">{errors.email}</p>
                     )}
                   </div>
                 </div>
-                <p className="mt-4 text-xs text-gray-500">
+                <p className="mt-4 text-xs text-[#242424]/55 lg:mt-2 lg:hidden">
                   Siparişinizle ilgili gerektiğinde sizinle bu bilgiler üzerinden iletişime geçeceğiz.
                 </p>
-              </div>
+              </CheckoutSection>
 
               {/* 2. Delivery Address */}
-              <div className="bg-white rounded-xl shadow-md p-6">
-                <h2 className="text-xl font-bold text-gray-900 mb-4">Teslimat Adresi</h2>
+              <CheckoutSection title="Teslimat Adresi">
                 <div className="space-y-4">
                   <div>
-                    <label htmlFor="addressTitle" className="block text-sm font-medium text-gray-700 mb-1">
-                      Adres Başlığı
-                    </label>
-                    <input
-                      type="text"
-                      id="addressTitle"
-                      name="addressTitle"
-                      value={formData.addressTitle}
-                      onChange={handleInputChange}
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
-                      placeholder="Ev, İş, vb."
-                    />
-                  </div>
-
-                  <div>
-                    <label htmlFor="addressLine" className="block text-sm font-medium text-gray-700 mb-1">
+                    <label htmlFor="addressLine" className="mb-1 block text-sm font-medium text-[#242424]">
                       Adres Satırı <span className="text-red-500">*</span>
                     </label>
                     <textarea
@@ -701,9 +826,8 @@ export default function CheckoutPage() {
                       value={formData.addressLine}
                       onChange={handleInputChange}
                       rows={3}
-                      className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 ${
-                        errors.addressLine ? 'border-red-500' : 'border-gray-300'
-                      }`}
+                      autoComplete="street-address"
+                      className={`${textareaClass(Boolean(errors.addressLine))} min-h-[96px]`}
                       placeholder="Mahalle, sokak, cadde, bina no, daire no"
                     />
                     {errors.addressLine && (
@@ -711,9 +835,9 @@ export default function CheckoutPage() {
                     )}
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_7.5rem]">
                     <div>
-                      <label htmlFor="city" className="block text-sm font-medium text-gray-700 mb-1">
+                      <label htmlFor="city" className="mb-1 block text-sm font-medium text-[#242424]">
                         İl <span className="text-red-500">*</span>
                       </label>
                       <input
@@ -722,9 +846,8 @@ export default function CheckoutPage() {
                         name="city"
                         value={formData.city}
                         onChange={handleInputChange}
-                        className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 ${
-                          errors.city ? 'border-red-500' : 'border-gray-300'
-                        }`}
+                        autoComplete="address-level1"
+                        className={inputClass(Boolean(errors.city))}
                         placeholder="İl"
                       />
                       {errors.city && (
@@ -733,7 +856,7 @@ export default function CheckoutPage() {
                     </div>
 
                     <div>
-                      <label htmlFor="district" className="block text-sm font-medium text-gray-700 mb-1">
+                      <label htmlFor="district" className="mb-1 block text-sm font-medium text-[#242424]">
                         İlçe <span className="text-red-500">*</span>
                       </label>
                       <input
@@ -742,34 +865,33 @@ export default function CheckoutPage() {
                         name="district"
                         value={formData.district}
                         onChange={handleInputChange}
-                        className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 ${
-                          errors.district ? 'border-red-500' : 'border-gray-300'
-                        }`}
+                        autoComplete="address-level2"
+                        className={inputClass(Boolean(errors.district))}
                         placeholder="İlçe"
                       />
                       {errors.district && (
                         <p className="mt-1 text-sm text-red-500">{errors.district}</p>
                       )}
                     </div>
+
+                    <div className="md:col-span-2 lg:col-span-1">
+                      <label htmlFor="postalCode" className="mb-1 block text-sm font-medium text-[#242424]">
+                        Posta Kodu
+                      </label>
+                      <input
+                        type="text"
+                        id="postalCode"
+                        name="postalCode"
+                        value={formData.postalCode}
+                        onChange={handleInputChange}
+                        className={inputClass(false)}
+                        placeholder="34000"
+                      />
+                    </div>
                   </div>
 
                   <div>
-                    <label htmlFor="postalCode" className="block text-sm font-medium text-gray-700 mb-1">
-                      Posta Kodu
-                    </label>
-                    <input
-                      type="text"
-                      id="postalCode"
-                      name="postalCode"
-                      value={formData.postalCode}
-                      onChange={handleInputChange}
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
-                      placeholder="34000"
-                    />
-                  </div>
-
-                  <div>
-                    <label htmlFor="deliveryNote" className="block text-sm font-medium text-gray-700 mb-1">
+                    <label htmlFor="deliveryNote" className="mb-1 block text-sm font-medium text-[#242424]">
                       Teslimat Notu
                     </label>
                     <textarea
@@ -778,33 +900,29 @@ export default function CheckoutPage() {
                       value={formData.deliveryNote}
                       onChange={handleInputChange}
                       rows={2}
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
+                      className={`${textareaClass(false)} min-h-[80px]`}
                       placeholder="Kapı şifresi, adres tarifi vb."
                     />
                   </div>
                 </div>
-              </div>
+              </CheckoutSection>
 
-              {/* 2.1 Corporate Invoice */}
-              <div className="bg-white rounded-xl shadow-md p-6">
-                <h2 className="text-xl font-bold text-gray-900 mb-4">Kurumsal Fatura</h2>
-                <label className="flex items-start gap-3 cursor-pointer">
+              <CheckoutSection title="Kurumsal Fatura (isteğe bağlı)">
+                <label className="flex min-h-[48px] cursor-pointer items-start gap-3">
                   <input
                     type="checkbox"
                     name="corporateInvoice"
                     checked={formData.corporateInvoice}
                     onChange={handleInputChange}
-                    className="mt-1 h-4 w-4 text-green-700 focus:ring-green-500"
+                    className="mt-1.5 h-4 w-4 rounded border-[#E8E2D8] text-[#35452E] focus:ring-[#35452E]"
                   />
-                  <span className="text-sm font-medium text-gray-900">
-                    Kurumsal fatura istiyorum.
-                  </span>
+                  <span className="text-sm font-medium text-[#242424]">Kurumsal fatura istiyorum.</span>
                 </label>
 
                 {formData.corporateInvoice && (
-                  <div className="mt-4 space-y-4">
+                  <div className="mt-4 space-y-4 lg:mt-3 lg:space-y-3">
                     <div>
-                      <label htmlFor="companyName" className="block text-sm font-medium text-gray-700 mb-1">
+                      <label htmlFor="companyName" className="mb-1 block text-sm font-medium text-[#242424]">
                         Firma Adı <span className="text-red-500">*</span>
                       </label>
                       <input
@@ -813,9 +931,7 @@ export default function CheckoutPage() {
                         name="companyName"
                         value={formData.companyName}
                         onChange={handleInputChange}
-                        className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 ${
-                          errors.companyName ? 'border-red-500' : 'border-gray-300'
-                        }`}
+                        className={inputClass(Boolean(errors.companyName))}
                         placeholder="Firma Adı"
                       />
                       {errors.companyName && (
@@ -825,7 +941,7 @@ export default function CheckoutPage() {
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div>
-                        <label htmlFor="taxNumber" className="block text-sm font-medium text-gray-700 mb-1">
+                        <label htmlFor="taxNumber" className="mb-1 block text-sm font-medium text-[#242424]">
                           Vergi Numarası <span className="text-red-500">*</span>
                         </label>
                         <input
@@ -837,9 +953,7 @@ export default function CheckoutPage() {
                           maxLength={11}
                           value={formData.taxNumber}
                           onChange={handleInputChange}
-                          className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 ${
-                            errors.taxNumber ? 'border-red-500' : 'border-gray-300'
-                          }`}
+                          className={inputClass(Boolean(errors.taxNumber))}
                           placeholder="Vergi Numarası"
                         />
                         {errors.taxNumber && (
@@ -848,7 +962,7 @@ export default function CheckoutPage() {
                       </div>
 
                       <div>
-                        <label htmlFor="taxOffice" className="block text-sm font-medium text-gray-700 mb-1">
+                        <label htmlFor="taxOffice" className="mb-1 block text-sm font-medium text-[#242424]">
                           Vergi Dairesi <span className="text-red-500">*</span>
                         </label>
                         <input
@@ -857,9 +971,7 @@ export default function CheckoutPage() {
                           name="taxOffice"
                           value={formData.taxOffice}
                           onChange={handleInputChange}
-                          className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 ${
-                            errors.taxOffice ? 'border-red-500' : 'border-gray-300'
-                          }`}
+                          className={inputClass(Boolean(errors.taxOffice))}
                           placeholder="Vergi Dairesi"
                         />
                         {errors.taxOffice && (
@@ -869,121 +981,129 @@ export default function CheckoutPage() {
                     </div>
                   </div>
                 )}
-              </div>
+              </CheckoutSection>
 
-              {/* 3. Shipping Method */}
-              <div className="bg-white rounded-xl shadow-md p-6">
-                <h2 className="text-xl font-bold text-gray-900 mb-4">Teslimat Yöntemi</h2>
-                <div className="space-y-3">
-                  <label className="flex items-start cursor-pointer">
-                    <input
-                      type="radio"
-                      name="shippingMethod"
-                      value="yurtici-kargo"
-                      checked={formData.shippingMethod === 'yurtici-kargo'}
-                      onChange={(e) => handleRadioChange('shippingMethod', e.target.value)}
-                      className="mt-1 mr-3 w-4 h-4 text-green-700 focus:ring-green-500"
-                    />
-                    <div className="flex-1">
-                      <span className="font-medium text-gray-900">Yurtiçi Kargo ile Teslimat</span>
-                      <p className="text-sm text-gray-500 mt-1">
-                        Siparişiniz 1–3 iş günü içinde Yurtiçi Kargo ile gönderilir.
-                      </p>
-                    </div>
-                  </label>
+              <CheckoutSection title="Teslimat Yöntemi">
+                <div className="flex min-h-[48px] flex-col justify-center rounded-lg border border-[#E8E2D8] bg-[#F7F3E8] px-4 py-3">
+                  <p className="text-sm font-semibold text-[#242424]">Yurtiçi Kargo</p>
+                  <p className="mt-1 text-sm text-[#242424]/75">
+                    Siparişiniz genelde 1–3 iş günü içinde kargoya verilir.
+                  </p>
                 </div>
-              </div>
+              </CheckoutSection>
 
-              {/* 4. Payment Method */}
-              <div className="bg-white rounded-xl shadow-md p-6">
-                <h2 className="text-xl font-bold text-gray-900 mb-4">Ödeme Yöntemi</h2>
-                <div className="space-y-4">
-                  <label className="flex items-start cursor-pointer">
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      value="kapida-odeme"
-                      checked={formData.paymentMethod === 'kapida-odeme'}
-                      onChange={(e) => handleRadioChange('paymentMethod', e.target.value)}
-                      className="mt-1 mr-3 w-4 h-4 text-green-700 focus:ring-green-500"
-                    />
-                    <div className="flex-1">
-                      <span className="font-medium text-gray-900">Kapıda Ödeme</span>
-                      <p className="text-sm text-gray-500 mt-1">
-                        Ödemenizi teslimat sırasında kargo görevlisine nakit veya kredi kartı ile yapabilirsiniz.
-                      </p>
-                      {formData.paymentMethod === 'kapida-odeme' && (
-                        <div className="mt-3 space-y-2">
-                          <p className="text-sm font-medium text-gray-900">Kapıda Tahsilat Şekli</p>
-                          <div className="flex flex-col sm:flex-row sm:items-center sm:gap-4 text-sm text-gray-700">
-                            <label className="inline-flex items-center cursor-pointer mr-4">
-                              <input
-                                type="radio"
-                                name="codPaymentType"
-                                value="cash"
-                                checked={formData.codPaymentType === 'cash'}
-                                onChange={(e) => handleRadioChange('codPaymentType', e.target.value)}
-                                className="mr-2 w-4 h-4 text-green-700 focus:ring-green-500"
-                              />
-                              <span>Kapıda Nakit</span>
-                            </label>
-                            <label className="inline-flex items-center cursor-pointer mt-2 sm:mt-0">
-                              <input
-                                type="radio"
-                                name="codPaymentType"
-                                value="card"
-                                checked={formData.codPaymentType === 'card'}
-                                onChange={(e) => handleRadioChange('codPaymentType', e.target.value)}
-                                className="mr-2 w-4 h-4 text-green-700 focus:ring-green-500"
-                              />
-                              <span>Kapıda Kart (POS)</span>
-                            </label>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </label>
-
-                  <label className="flex items-start cursor-pointer">
+              <CheckoutSection title="Ödeme Yöntemi">
+                <div className="space-y-3">
+                  <label className={paymentOptionClass(formData.paymentMethod === 'siteden-odeme')}>
                     <input
                       type="radio"
                       name="paymentMethod"
                       value="siteden-odeme"
                       checked={formData.paymentMethod === 'siteden-odeme'}
                       onChange={(e) => handleRadioChange('paymentMethod', e.target.value)}
-                      className="mt-1 mr-3 w-4 h-4 text-green-700 focus:ring-green-500"
+                      className={radioClass}
                     />
-                    <div className="flex-1">
-                      <span className="font-medium text-gray-900">
-                        Siteden Ödeme (Kredi Kartı)
-                      </span>
-                      <p className="text-sm text-gray-500 mt-1">
-                        Güvenli ödeme ile kredi kartınızla ödeme yapabilirsiniz.
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-[#242424]">Online Kartla Güvenli Ödeme</span>
+                        {onlinePromoActive && onlineMarketingLine && (
+                          <span className="rounded-full bg-[#35452E] px-2 py-0.5 text-[11px] font-bold text-white">
+                            Online avantaj
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1 text-sm text-[#242424]/70">
+                        iyzico güvenli ödeme altyapısı ile kredi/banka kartınızdan ödeme yapın.
                       </p>
+                      {formData.paymentMethod === 'siteden-odeme' &&
+                        onlinePaymentDiscountAmount > 0.005 && (
+                          <p className="mt-2 text-sm font-semibold text-[#35452E]">
+                            Bu ödeme yöntemiyle {formatPrice(onlinePaymentDiscountAmount)} ₺
+                            kazanırsınız.
+                          </p>
+                        )}
+                    </div>
+                  </label>
+
+                  <label className={paymentOptionClass(formData.paymentMethod === 'kapida-odeme')}>
+                    <input
+                      type="radio"
+                      name="paymentMethod"
+                      value="kapida-odeme"
+                      checked={formData.paymentMethod === 'kapida-odeme'}
+                      onChange={(e) => handleRadioChange('paymentMethod', e.target.value)}
+                      className={radioClass}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <span className="font-semibold text-[#242424]">Kapıda Ödeme</span>
+                      <p className="mt-1 text-sm text-[#242424]/70">
+                        Ödemenizi teslimat sırasında kargo görevlisine nakit veya kredi kartı ile yapabilirsiniz.
+                      </p>
+                      {formData.paymentMethod === 'kapida-odeme' && (
+                        <div className="mt-3 space-y-2">
+                          <p className="text-sm font-medium text-[#242424]">Kapıda tahsilat şekli</p>
+                          <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:gap-3">
+                            <label
+                              className={`inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 text-sm ${
+                                formData.codPaymentType === 'cash'
+                                  ? 'border-[#35452E] bg-white font-semibold text-[#35452E]'
+                                  : 'border-[#E8E2D8] bg-white/60 text-[#242424]'
+                              }`}
+                            >
+                              <input
+                                type="radio"
+                                name="codPaymentType"
+                                value="cash"
+                                checked={formData.codPaymentType === 'cash'}
+                                onChange={(e) => handleRadioChange('codPaymentType', e.target.value)}
+                                className={`${radioClass} mt-0`}
+                              />
+                              <span>Kapıda nakit</span>
+                            </label>
+                            <label
+                              className={`inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 text-sm ${
+                                formData.codPaymentType === 'card'
+                                  ? 'border-[#35452E] bg-white font-semibold text-[#35452E]'
+                                  : 'border-[#E8E2D8] bg-white/60 text-[#242424]'
+                              }`}
+                            >
+                              <input
+                                type="radio"
+                                name="codPaymentType"
+                                value="card"
+                                checked={formData.codPaymentType === 'card'}
+                                onChange={(e) => handleRadioChange('codPaymentType', e.target.value)}
+                                className={`${radioClass} mt-0`}
+                              />
+                              <span>Kapıda kart (POS)</span>
+                            </label>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </label>
                 </div>
-              </div>
+              </CheckoutSection>
 
-              {/* 5. Confirmation */}
-              <div className="bg-white rounded-xl shadow-md p-6">
-                <h2 className="text-xl font-bold text-gray-900 mb-4">Onay</h2>
-                <div className="space-y-3">
-                  <label className="flex items-start cursor-pointer">
+              {/* 4. Confirmation */}
+              <CheckoutSection title="Sipariş Onayı">
+                <div className="space-y-4">
+                  <label className="flex min-h-[48px] cursor-pointer items-start gap-3">
                     <input
                       type="checkbox"
+                      id="termsAccepted"
                       name="termsAccepted"
                       checked={formData.termsAccepted}
                       onChange={handleInputChange}
-                      className="mt-1 mr-3 w-4 h-4 text-green-700 focus:ring-green-500 rounded"
+                      className="mt-1 h-4 w-4 shrink-0 rounded text-[#35452E] focus:ring-[#35452E]"
                     />
-                    <span className="text-sm text-gray-700">
+                    <span className="text-sm text-[#242424]">
                       <Link
                         href="/mesafeli-satis-sozlesmesi"
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={(e) => e.stopPropagation()}
-                        className="text-green-700 hover:underline focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 rounded"
+                        className="font-medium text-[#35452E] underline decoration-[#35452E]/30 underline-offset-2 hover:text-[#2a3724]"
                       >
                         Mesafeli satış sözleşmesini
                       </Link>
@@ -994,21 +1114,22 @@ export default function CheckoutPage() {
                     <p className="ml-7 text-sm text-red-500">{errors.termsAccepted}</p>
                   )}
 
-                  <label className="flex items-start cursor-pointer">
+                  <label className="flex min-h-[48px] cursor-pointer items-start gap-3">
                     <input
                       type="checkbox"
+                      id="privacyAccepted"
                       name="privacyAccepted"
                       checked={formData.privacyAccepted}
                       onChange={handleInputChange}
-                      className="mt-1 mr-3 w-4 h-4 text-green-700 focus:ring-green-500 rounded"
+                      className="mt-1 h-4 w-4 shrink-0 rounded text-[#35452E] focus:ring-[#35452E]"
                     />
-                    <span className="text-sm text-gray-700">
+                    <span className="text-sm text-[#242424]">
                       <Link
                         href="/kvkk"
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={(e) => e.stopPropagation()}
-                        className="text-green-700 hover:underline focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 rounded"
+                        className="font-medium text-[#35452E] underline decoration-[#35452E]/30 underline-offset-2 hover:text-[#2a3724]"
                       >
                         Kişisel verilerimin işlenmesine ilişkin aydınlatma metnini
                       </Link>
@@ -1019,8 +1140,7 @@ export default function CheckoutPage() {
                     <p className="ml-7 text-sm text-red-500">{errors.privacyAccepted}</p>
                   )}
                 </div>
-
-              </div>
+              </CheckoutSection>
             </form>
 
             {TURNSTILE_SITE_KEY ? (
@@ -1037,8 +1157,8 @@ export default function CheckoutPage() {
 
             {/* iyzico Checkout Form */}
             {showIyzicoForm && (
-              <div className="bg-white rounded-xl shadow-md p-6 mt-6">
-                <h2 className="text-xl font-bold text-gray-900 mb-4">Ödeme Formu</h2>
+              <div className="mt-6 rounded-lg border border-[#E8E2D8] bg-white p-5 md:p-6">
+                <h2 className="mb-4 font-playfair text-xl font-semibold text-[#242424]">Ödeme formu</h2>
                 <div
                   id="iyzipay-checkout-form"
                   ref={iyzicoContainerRef}
@@ -1048,13 +1168,21 @@ export default function CheckoutPage() {
             )}
           </div>
 
-          {/* Sipariş özeti — masaüstü sağ kolon (lg+) */}
-          <div className="hidden lg:block lg:col-span-1">
-            <CheckoutOrderSummary
-              {...orderSummaryProps}
-              couponInputId="checkout-coupon-code-desktop"
-              stickyOnDesktop
-            />
+          {/* Sipariş özeti — masaüstü (lg+); grid hücresi form yüksekliğinde, sticky kart içeride */}
+          <div className="hidden min-w-0 lg:block lg:min-h-0 lg:self-stretch">
+            <div
+              className="lg:sticky lg:z-40 lg:flex lg:w-full lg:min-h-0 lg:flex-col lg:overflow-hidden"
+              style={{
+                top: stickyTop,
+                maxHeight: `calc(100vh - ${stickyTop}px - 16px)`,
+              }}
+            >
+              <CheckoutOrderSummary
+                {...orderSummaryProps}
+                couponInputId="checkout-coupon-code-desktop"
+                stickyOnDesktop
+              />
+            </div>
           </div>
         </div>
       </div>

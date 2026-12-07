@@ -1,31 +1,39 @@
 'use client';
 
+import { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useCart } from '@/contexts/CartContext';
-import { CAMPAIGN_995_PRICE, campaign995DetailPath } from '@/lib/campaign995/packages';
+import { campaign995DetailPath } from '@/lib/campaign995/packages';
+import {
+  campaignPackageTitle,
+  formatCampaignPackagePrice,
+} from '@/lib/campaign995/package-display-title';
+import { resolveCampaign995ImageUrl } from '@/lib/campaign995/resolve-image-url';
 import type { Campaign995PackageView } from '@/types/campaign995-package';
 
 type Campaign995PackageCardProps = {
   pkg: Campaign995PackageView;
-  accentClass: string;
-  ctaLabel?: 'PAKETİ SEÇ' | 'SEPETE EKLE';
 };
 
-export default function Campaign995PackageCard({
-  pkg,
-  accentClass,
-  ctaLabel = 'PAKETİ SEÇ',
-}: Campaign995PackageCardProps) {
+
+export default function Campaign995PackageCard({ pkg }: Campaign995PackageCardProps) {
   const { addItem } = useCart();
+  const [imageFailed, setImageFailed] = useState(false);
 
   const detailHref = campaign995DetailPath(pkg.slug);
-  const displayPrice =
-    pkg.price === CAMPAIGN_995_PRICE ? '995₺' : `${pkg.price}₺`;
-  /** Kampanya posteri (image_url) varsa metin/fiyat alanı yok — sadece görsel + CTA */
-  const isCampaignPosterCard = !!pkg.image;
+  const imageSrc = resolveCampaign995ImageUrl(
+    pkg.slug,
+    pkg.image,
+    pkg.cartProduct.image_url || null
+  );
+  const showImage = Boolean(imageSrc) && !imageFailed;
 
-  const handleAddToCart = (e: React.MouseEvent) => {
+  const displayTitle = campaignPackageTitle(pkg.quantityLabel, pkg.name);
+  const packQty = pkg.packQuantity > 0 ? pkg.packQuantity : 1;
+  const unitPrice = pkg.price / packQty;
+
+  const handleAddToCart = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
     e.stopPropagation();
     addItem({
@@ -34,93 +42,60 @@ export default function Campaign995PackageCard({
     });
   };
 
-  if (isCampaignPosterCard) {
-    return (
-      <article className="group relative w-full self-start overflow-hidden rounded-2xl border border-black/5 bg-white shadow-md transition-transform duration-300 hover:-translate-y-0.5 hover:shadow-lg">
-        <Link href={detailHref} className="relative block aspect-square w-full">
-          <Image
-            src={pkg.image!}
-            alt={`${pkg.quantityLabel} ${pkg.name} — 995 TL kampanya`}
-            fill
-            className="object-contain"
-            sizes="(max-width: 640px) 90vw, (max-width: 1024px) 45vw, 320px"
-          />
-        </Link>
-        <div className="flex h-[78px] items-center px-3 sm:px-3.5">
-          <button
-            type="button"
-            onClick={handleAddToCart}
-            className="w-full rounded-xl bg-green-700 py-3 text-sm font-bold uppercase tracking-wide text-white shadow-sm transition-colors hover:bg-green-800 active:scale-[0.98] sm:text-base"
-            aria-label={`${pkg.quantityLabel} ${pkg.name} — ${ctaLabel}`}
-          >
-            {ctaLabel}
-          </button>
-        </div>
-      </article>
-    );
-  }
-
   return (
-    <article className="group relative flex flex-col overflow-hidden rounded-2xl border-2 border-black/5 bg-white shadow-lg transition-transform duration-300 hover:-translate-y-1 hover:shadow-xl">
-      <Link href={detailHref} className="block">
-        <div
-          className={`relative aspect-[4/5] w-full overflow-hidden sm:aspect-[3/4] ${accentClass}`}
-        >
-          {pkg.image ? (
+    <article className="group flex h-full flex-col bg-white">
+      <div className="relative aspect-square w-full overflow-hidden bg-white">
+        <Link href={detailHref} className="absolute inset-0 flex items-center justify-center p-1.5 md:p-2">
+          {showImage ? (
             <Image
-              src={pkg.image}
-              alt={`${pkg.quantityLabel} ${pkg.name} — 995 TL kampanya`}
+              src={imageSrc!}
+              alt=""
               fill
-              className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-              sizes="(max-width: 640px) 90vw, (max-width: 1024px) 45vw, 320px"
+              className="object-contain transition-transform duration-300 group-hover:scale-[1.02]"
+              sizes="(max-width: 1024px) 50vw, 25vw"
+              onError={() => setImageFailed(true)}
             />
           ) : (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">
-              <div className="flex h-20 w-20 items-center justify-center rounded-full bg-white/30 backdrop-blur-sm">
-                <svg
-                  className="h-10 w-10 text-white/90"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                  aria-hidden
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={1.5}
-                    d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
-                  />
-                </svg>
-              </div>
-              <span className="text-sm font-medium text-white/90">
-                Ürün görseli yakında
-              </span>
-            </div>
+            <span className="absolute inset-0 bg-[#F7F3E8]" aria-hidden />
           )}
-          <div className="absolute left-3 top-3 rounded-full bg-white px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-gray-900 shadow-md sm:text-sm">
-            {pkg.quantityLabel}
-          </div>
-        </div>
+        </Link>
+      </div>
 
-        <div className="flex flex-col gap-3 p-4 sm:p-5">
-          <h3 className="text-lg font-bold leading-snug text-gray-900 sm:text-xl">
-            {pkg.name}
+      <div className="flex flex-1 flex-col pt-2">
+        <p className="text-lg font-bold tracking-tight text-[#242424] md:text-xl">
+          {formatCampaignPackagePrice(pkg.price)} ₺
+        </p>
+        <Link href={detailHref} className="mt-1 block min-h-[2.75rem] flex-1 md:min-h-[3rem]">
+          <h3 className="line-clamp-3 text-sm font-semibold leading-snug text-[#242424] transition-colors group-hover:text-[#35452E] md:text-[15px]">
+            {displayTitle}
           </h3>
-          <p className="text-4xl font-black tracking-tight text-gray-900 sm:text-5xl">
-            {displayPrice}
-          </p>
-        </div>
-      </Link>
-      <div className="px-4 pb-4 sm:px-5 sm:pb-5">
+        </Link>
+        <p className="mt-1 text-xs text-[#242424]/70 md:text-[13px]">
+          Adet fiyatı: {formatCampaignPackagePrice(unitPrice)} TL
+        </p>
+
         <button
           type="button"
           onClick={handleAddToCart}
-          className="w-full rounded-xl bg-green-700 py-3.5 text-sm font-bold uppercase tracking-wide text-white shadow-md transition-colors hover:bg-green-800 active:scale-[0.98] sm:py-4 sm:text-base"
-          aria-label={`${pkg.quantityLabel} ${pkg.name} — ${ctaLabel}`}
+          className="mt-auto flex w-full min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#35452E] px-3 pt-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#2a3724] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#35452E] focus-visible:ring-offset-2"
+          aria-label={`${displayTitle} sepete ekle`}
         >
-          {ctaLabel}
+          <CartIcon />
+          Sepete Ekle
         </button>
       </div>
     </article>
+  );
+}
+
+function CartIcon() {
+  return (
+    <svg className="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"
+      />
+    </svg>
   );
 }

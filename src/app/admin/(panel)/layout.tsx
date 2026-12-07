@@ -75,6 +75,18 @@ export default async function AdminPanelLayout({
             Products
           </Link>
           <Link
+            href="/admin/kutu-olusturma"
+            className="block rounded-lg px-3 py-2 text-gray-700 hover:bg-green-50 hover:text-green-800 transition-colors"
+          >
+            Kutu Oluşturma
+          </Link>
+          <Link
+            href="/admin/online-odeme-indirimi"
+            className="block rounded-lg px-3 py-2 text-gray-700 hover:bg-green-50 hover:text-green-800 transition-colors"
+          >
+            Online Ödeme İndirimi
+          </Link>
+          <Link
             href="/admin/messages"
             className="block rounded-lg px-3 py-2 text-gray-700 hover:bg-green-50 hover:text-green-800 transition-colors"
           >

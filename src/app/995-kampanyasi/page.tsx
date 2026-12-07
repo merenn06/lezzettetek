@@ -5,7 +5,7 @@ import { fetchCampaign995Packages } from '@/lib/campaign995/fetch-packages';
 export const metadata: Metadata = {
   title: '995 TL Kampanyası | Tek Lezzet',
   description:
-    'Ne alırsan 995 TL — kampanya paketini seç, ücretsiz kargo ile kapına gelsin. Kapıda ödeme seçenekleri.',
+    'Ne alırsan 995 TL — kampanya paketini seç, Türkiye geneline kargo ile kapına gelsin. 1.990 TL ve üzeri siparişlerde ücretsiz kargo. Kapıda ödeme seçenekleri.',
   robots: { index: true, follow: true },
 };
 

@@ -1,19 +1,41 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
+import { useCallback, useMemo, useState } from 'react';
+import { Home, Lock, Minus, Plus } from 'lucide-react';
 import { useCart } from '@/contexts/CartContext';
+import { useFlyToCart } from '@/contexts/FlyToCartContext';
 import { useMetaViewContent } from '@/hooks/useMetaViewContent';
-import { CAMPAIGN_995_PRICE } from '@/lib/campaign995/packages';
+import ProductDetailGallery from '@/components/urunlerimiz/product-detail/ProductDetailGallery';
+import ProductWhatsappInquiry from '@/components/whatsapp/ProductWhatsappInquiry';
+import {
+  campaignPackageTitle,
+  formatCampaignPackagePrice,
+} from '@/lib/campaign995/package-display-title';
+import { resolveCampaign995ImageUrl } from '@/lib/campaign995/resolve-image-url';
+import { FREE_SHIPPING_THRESHOLD } from '@/lib/shipping';
 import type { Campaign995PackageView } from '@/types/campaign995-package';
+import Campaign995RelatedPackages from '../components/Campaign995RelatedPackages';
 
 type Campaign995DetailClientProps = {
   pkg: Campaign995PackageView;
+  relatedPackages: Campaign995PackageView[];
 };
 
-export default function Campaign995DetailClient({ pkg }: Campaign995DetailClientProps) {
+function isGenericCampaignCopy(text: string): boolean {
+  return /995\s*TL\s*kampanya/i.test(text);
+}
+
+export default function Campaign995DetailClient({
+  pkg,
+  relatedPackages,
+}: Campaign995DetailClientProps) {
   const { addItem } = useCart();
+  const { triggerAnimation } = useFlyToCart();
+  const [quantity, setQuantity] = useState(1);
+
   const cartProduct = pkg.cartProduct;
+  const displayTitle = campaignPackageTitle(pkg.quantityLabel, pkg.name);
 
   useMetaViewContent(
     cartProduct?.id && cartProduct?.name && typeof cartProduct.price === 'number'
@@ -25,91 +47,193 @@ export default function Campaign995DetailClient({ pkg }: Campaign995DetailClient
       : null
   );
 
-  const imageSrc = pkg.image || pkg.cartProduct.image_url || null;
-  const inStock = pkg.cartProduct.stock > 0;
-  const displayPrice =
-    pkg.price === CAMPAIGN_995_PRICE
-      ? `${CAMPAIGN_995_PRICE.toLocaleString('tr-TR')} TL`
-      : `${pkg.price.toLocaleString('tr-TR')} TL`;
+  const imageSrc = useMemo(
+    () =>
+      resolveCampaign995ImageUrl(pkg.slug, pkg.image, pkg.cartProduct.image_url || null),
+    [pkg.slug, pkg.image, pkg.cartProduct.image_url]
+  );
 
-  const handleAddToCart = () => {
+  const stock = Math.max(0, Math.floor(Number(cartProduct.stock) || 0));
+  const inStock = stock > 0;
+  const packQty = pkg.packQuantity > 0 ? pkg.packQuantity : 1;
+  const unitPrice = pkg.price / packQty;
+
+  const maxQuantity = inStock ? stock : 1;
+  const clampQty = useCallback(
+    (next: number) => Math.min(Math.max(1, Math.floor(next)), maxQuantity),
+    [maxQuantity]
+  );
+
+  const handleAddToCart = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
     if (!inStock) return;
-    addItem({
-      ...pkg.cartProduct,
-      image_url: pkg.cartProduct.image_url || pkg.image || '',
-    });
+
+    const buttonRect = e.currentTarget.getBoundingClientRect();
+    try {
+      triggerAnimation(buttonRect.left + buttonRect.width / 2, buttonRect.top + buttonRect.height / 2);
+    } catch {
+      /* optional */
+    }
+
+    addItem(
+      {
+        ...cartProduct,
+        image_url: cartProduct.image_url || pkg.image || '',
+      },
+      quantity
+    );
   };
 
-  return (
-    <main className="min-h-screen bg-gradient-to-b from-green-50 to-white py-12">
-      <div className="max-w-6xl mx-auto px-4">
-        <div className="mb-6">
-          <Link
-            href="/995-kampanyasi"
-            className="inline-flex items-center text-gray-600 hover:text-green-700 transition-colors"
-          >
-            <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-            </svg>
-            995 TL Kampanyasına Dön
-          </Link>
-        </div>
+  const description = cartProduct.description?.trim() ?? '';
+  const showDescription = description.length > 0 && !isGenericCampaignCopy(description);
 
-        <div className="rounded-2xl bg-white shadow-lg p-8 md:p-10">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12">
-            <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-gray-50">
-              {imageSrc ? (
-                <Image
-                  src={imageSrc}
-                  alt={`${pkg.quantityLabel} ${pkg.name} — 995 TL kampanya`}
-                  fill
-                  className="object-contain p-2"
-                  sizes="(max-width: 1024px) 100vw, 50vw"
-                  priority
-                />
-              ) : (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-gradient-to-br from-green-200 to-green-300 p-6 text-center">
-                  <span className="text-sm font-medium text-gray-700">Kampanya görseli yakında</span>
-                </div>
-              )}
+  const freeShippingThresholdLabel = `${FREE_SHIPPING_THRESHOLD.toLocaleString('tr-TR', {
+    maximumFractionDigits: 0,
+  })} TL ve üzeri ücretsiz kargo.`;
+
+  const totalJarCount = quantity * packQty;
+
+  return (
+    <div className="min-h-screen overflow-x-hidden bg-white">
+      <div className="mx-auto w-full min-w-0 max-w-[1280px] px-4 pb-14 pt-6 md:px-6 md:pb-16 md:pt-8 lg:px-8">
+        <nav aria-label="Breadcrumb" className="mb-5 text-sm text-[#242424] md:mb-6">
+          <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1 break-words leading-relaxed">
+            <li>
+              <Link href="/" className="transition-colors hover:text-[#35452E]">
+                Ana Sayfa
+              </Link>
+            </li>
+            <li aria-hidden className="text-[#242424]/40">
+              /
+            </li>
+            <li>
+              <Link href="/995-kampanyasi" className="transition-colors hover:text-[#35452E]">
+                995 TL Kampanyası
+              </Link>
+            </li>
+            <li aria-hidden className="text-[#242424]/40">
+              /
+            </li>
+            <li className="max-w-full break-words font-medium text-[#35452E]" aria-current="page">
+              {displayTitle}
+            </li>
+          </ol>
+        </nav>
+
+        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,540px)_minmax(0,1fr)] lg:gap-12">
+          <ProductDetailGallery images={[imageSrc]} alt={displayTitle} />
+
+          <div className="flex min-w-0 flex-col">
+            <h1 className="font-playfair text-[1.625rem] font-semibold leading-tight text-[#242424] md:text-[2.125rem] lg:text-4xl">
+              {displayTitle}
+            </h1>
+
+            <div className="mt-4 space-y-1">
+              <p className="text-3xl font-bold tracking-tight text-[#35452E] md:text-4xl">
+                {formatCampaignPackagePrice(pkg.price)} ₺
+              </p>
+              <p className="text-sm font-medium text-[#242424]/85">
+                Adet fiyatı: {formatCampaignPackagePrice(unitPrice)} TL
+              </p>
             </div>
 
-            <div className="flex flex-col">
-              <p className="text-sm font-semibold uppercase tracking-wide text-green-700 mb-2">
-                995 TL Kampanya Paketi
-              </p>
-              <h1 className="text-3xl md:text-4xl font-bold text-gray-900 mb-3">{pkg.name}</h1>
-              <p className="text-lg text-gray-700 mb-2">Paket içeriği: {pkg.quantityLabel}</p>
-              {pkg.packQuantity > 0 && (
-                <p className="text-sm text-gray-500 mb-6">
-                  Sepete eklediğiniz her adet 1 kampanya paketidir ({pkg.quantityLabel}).
-                </p>
-              )}
+            <div className="mt-5 rounded-lg bg-[#F7F3E8] px-4 py-3 text-sm text-[#242424]">
+              <p className="font-semibold text-[#35452E]">2 paket seçin, kargo bizden!</p>
+              <p className="mt-1.5 text-[#242424]/85">Farklı kampanya paketlerini de seçebilirsiniz.</p>
+              <p className="mt-1 text-[#242424]/85">{freeShippingThresholdLabel}</p>
+            </div>
 
-              <p className="text-4xl font-black text-gray-900 mb-6">{displayPrice}</p>
-
-              {!inStock ? (
-                <p className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-800">
+            <div className="mt-6 space-y-4">
+              {!inStock && (
+                <p className="rounded-lg bg-[#F7F3E8] px-4 py-3 text-base font-medium text-[#242424]">
                   Bu kampanya paketi şu an stokta yok.
                 </p>
-              ) : null}
+              )}
 
-              <button
-                type="button"
-                onClick={handleAddToCart}
-                disabled={!inStock}
-                className="w-full rounded-xl bg-green-700 py-4 text-base font-bold uppercase tracking-wide text-white shadow-md transition-colors hover:bg-green-800 disabled:cursor-not-allowed disabled:bg-gray-400 sm:max-w-md"
-              >
-                Sepete Ekle
-              </button>
+              <div className="space-y-1.5">
+                <p className="text-sm font-medium text-[#242424]">Paket adedi</p>
+                <p className="text-sm text-[#242424]/75">
+                  Toplam {totalJarCount.toLocaleString('tr-TR')} kavanoz
+                </p>
+              </div>
 
-              {pkg.cartProduct.description ? (
-                <p className="mt-8 text-gray-600 leading-relaxed">{pkg.cartProduct.description}</p>
-              ) : null}
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">
+                <div
+                  className="flex h-12 min-h-[48px] items-center justify-between rounded-lg border border-[#E8E2D8] bg-white sm:w-[140px]"
+                  aria-label="Kampanya paketi adedi"
+                >
+                  <button
+                    type="button"
+                    disabled={!inStock || quantity <= 1}
+                    onClick={() => setQuantity((q) => clampQty(q - 1))}
+                    className="inline-flex h-12 w-12 items-center justify-center text-[#35452E] transition-colors hover:bg-[#F7F3E8] disabled:opacity-40"
+                    aria-label="Paket adedini azalt"
+                  >
+                    <Minus className="h-5 w-5" />
+                  </button>
+                  <span className="min-w-[2rem] text-center text-lg font-semibold text-[#242424]">
+                    {quantity}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={!inStock || quantity >= stock}
+                    onClick={() => setQuantity((q) => clampQty(q + 1))}
+                    className="inline-flex h-12 w-12 items-center justify-center text-[#35452E] transition-colors hover:bg-[#F7F3E8] disabled:opacity-40"
+                    aria-label="Paket adedini artır"
+                  >
+                    <Plus className="h-5 w-5" />
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleAddToCart}
+                  disabled={!inStock}
+                  className="flex min-h-[48px] flex-1 items-center justify-center gap-2.5 rounded-lg bg-[#35452E] px-5 text-base font-semibold text-white transition-colors hover:bg-[#2a3724] disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#35452E] focus-visible:ring-offset-2"
+                >
+                  <svg
+                    className="h-5 w-5 shrink-0"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                    aria-hidden
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"
+                    />
+                  </svg>
+                  Sepete Ekle
+                </button>
+              </div>
+
+              <ul className="grid gap-3 border-t border-[#E8E2D8]/60 pt-4 text-[#242424] sm:grid-cols-2">
+                <li className="flex gap-2.5 text-sm leading-snug md:text-[15px]">
+                  <Lock className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[#35452E]" strokeWidth={1.75} aria-hidden />
+                  <span>Güvenli ödeme</span>
+                </li>
+                <li className="flex gap-2.5 text-sm leading-snug md:text-[15px]">
+                  <Home className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[#35452E]" strokeWidth={1.75} aria-hidden />
+                  <span>Kapıda ödeme seçeneği</span>
+                </li>
+              </ul>
+
+              <ProductWhatsappInquiry productName={displayTitle} />
             </div>
+
+            {showDescription ? (
+              <p className="mt-8 border-t border-[#E8E2D8]/60 pt-6 text-[15px] leading-relaxed text-[#242424]/85">
+                {description}
+              </p>
+            ) : null}
           </div>
         </div>
+
+        <Campaign995RelatedPackages packages={relatedPackages} />
       </div>
-    </main>
+    </div>
   );
 }

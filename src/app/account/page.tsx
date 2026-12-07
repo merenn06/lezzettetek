@@ -1,5 +1,7 @@
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getUser } from '@/lib/auth/actions';
+import { fetchCustomerOrdersByEmail } from '@/lib/orders/customer-orders';
 import LogoutButton from './LogoutButton';
 
 export const dynamic = 'force-dynamic';
@@ -11,6 +13,11 @@ export default async function AccountPage() {
   if (!user) {
     redirect('/login?next=/account');
   }
+
+  const orders = user.email ? await fetchCustomerOrdersByEmail(user.email) : [];
+
+  const formatPrice = (n: number) =>
+    n.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-green-50 to-amber-50 py-12 px-4">
@@ -45,6 +52,29 @@ export default async function AccountPage() {
                 {user.id}
               </div>
             </div>
+
+            {orders.length > 0 && (
+              <div className="border-t border-gray-200 pt-6">
+                <h2 className="mb-3 text-lg font-bold text-gray-900">Siparişlerim</h2>
+                <ul className="space-y-3">
+                  {orders.map((order) => (
+                    <li key={order.id}>
+                      <Link
+                        href={`/account/siparisler/${order.id}`}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gray-200 px-4 py-3 transition-colors hover:bg-green-50/50"
+                      >
+                        <span className="text-sm text-gray-600">
+                          {new Date(order.created_at).toLocaleDateString('tr-TR')}
+                        </span>
+                        <span className="font-semibold text-gray-900">
+                          {formatPrice(Number(order.total_price))} ₺
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             <div className="pt-4 border-t border-gray-200">
               <LogoutButton />

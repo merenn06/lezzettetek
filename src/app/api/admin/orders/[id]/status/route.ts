@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabaseClient';
 import { sendOrderStatusEmail } from '@/lib/mailer';
+import { restoreCustomBoxStockForCancelledOrder } from '@/lib/custom-box/restore-order-stock';
 
 const ALLOWED_STATUSES = ['yeni', 'hazirlaniyor', 'kargoya_verildi', 'tamamlandi', 'iptal'] as const;
 
@@ -40,7 +41,7 @@ export async function PATCH(
     // First, fetch order to get email, customer_email and customer_name
     const { data: orderData, error: fetchError } = await supabase
       .from('orders')
-      .select('id, email, customer_email, customer_name')
+      .select('id, email, customer_email, customer_name, shipping_tracking_number')
       .eq('id', id)
       .single();
 
@@ -92,6 +93,14 @@ export async function PATCH(
       );
     }
 
+    if (status === 'iptal') {
+      try {
+        await restoreCustomBoxStockForCancelledOrder(id);
+      } catch (stockErr) {
+        console.error('[order-status] custom box stock restore failed:', stockErr);
+      }
+    }
+
     if (!data) {
       return NextResponse.json(
         { success: false, error: 'Sipariş bulunamadı' },
@@ -110,6 +119,7 @@ export async function PATCH(
           orderId: id,
           customerName: orderData.customer_name || 'Müşteri',
           status: data.status,
+          trackingNumber: orderData.shipping_tracking_number,
         });
       } catch (mailErr) {
         // Log email error but don't fail the status update

@@ -3,10 +3,26 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import PartnersLogos from "@/components/PartnersLogos";
+import {
+  Building2,
+  ChefHat,
+  Globe2,
+  Hotel,
+  Leaf,
+  ShoppingBag,
+  Store,
+  UtensilsCrossed,
+} from "lucide-react";
+import RetailPartnersStrip from "@/components/urunlerimiz/RetailPartnersStrip";
+import RetailProductCard from "@/components/urunlerimiz/RetailProductCard";
 import type { Product } from "@/types/product";
-import { useCart } from "@/contexts/CartContext";
-import { useFlyToCart } from "@/contexts/FlyToCartContext";
+import {
+  WHOLESALE_CATEGORY_FILTERS,
+  productMatchesWholesaleCategory,
+  type WholesaleCategoryFilterId,
+} from "@/lib/wholesale/category-filter";
+import { mergeWholesaleWithRetailImages } from "@/lib/wholesale/retail-image-slug-map";
+import { filterRetailStoreProducts } from "@/lib/products/retail-store";
 
 const STAND_SLIDES = [
   {
@@ -37,21 +53,39 @@ const STAND_SLIDES = [
     src: "/stantyuvarlakcar.webp",
     alt: "Tek Lezzet ürünlerinin Carrefour yuvarlak standında sergilenmesi",
   },
-];
+] as const;
+
+/** Vitrinde yan yana gösterilen üç saha / market fotoğrafı (STAND_SLIDES içindeki indeksler). */
+const FEATURED_STAND_INDICES = [5, 6, 4] as const;
+
+const HERO_IMAGE = "/home-premium-banner.webp";
+
+const SECTORS = [
+  { label: "Zincir ve Yerel Marketler", icon: Store },
+  { label: "Restoranlar", icon: ChefHat },
+  { label: "Oteller", icon: Hotel },
+  { label: "Şarküteriler", icon: ShoppingBag },
+  { label: "Manavlar", icon: Leaf },
+  { label: "Yemekhaneler ve Catering", icon: UtensilsCrossed },
+  { label: "Meyve ve Sebze Halleri", icon: Building2 },
+  { label: "Yurt Dışı İhracat", icon: Globe2 },
+] as const;
+
+const productGridClass =
+  "grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-5 md:grid-cols-3 md:gap-y-12 xl:grid-cols-4";
 
 export default function ToptanSatisClient() {
   const [isOpen, setIsOpen] = useState(false);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const lastFocusedRef = useRef<HTMLElement | null>(null);
-  const [activeSlide, setActiveSlide] = useState(0);
-  const [isStandModalOpen, setIsStandModalOpen] = useState(false);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
-  const { addItem } = useCart();
-  const { triggerAnimation } = useFlyToCart();
-
-  const [wholesaleProducts, setWholesaleProducts] = useState<Product[]>([]);
+  const [displayProducts, setDisplayProducts] = useState<Product[]>([]);
   const [wholesaleLoading, setWholesaleLoading] = useState<boolean>(true);
   const [wholesaleError, setWholesaleError] = useState<string | null>(null);
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const [activeCategory, setActiveCategory] = useState<WholesaleCategoryFilterId>("all");
 
   const whatsappMessage = useMemo(
     () =>
@@ -64,18 +98,11 @@ export default function ToptanSatisClient() {
     return `https://wa.me/905532350634?text=${encoded}`;
   }, [whatsappMessage]);
 
-  const formatPrice = (price: number) =>
-    price.toLocaleString("tr-TR", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
-
   const closeModal = () => setIsOpen(false);
+  const openQuoteModal = () => setIsOpen(true);
 
   useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
+    if (!isOpen) return;
 
     lastFocusedRef.current = document.activeElement as HTMLElement | null;
 
@@ -93,9 +120,7 @@ export default function ToptanSatisClient() {
         return;
       }
 
-      if (event.key !== "Tab") {
-        return;
-      }
+      if (event.key !== "Tab") return;
 
       const elements = getFocusableElements(modalRef.current);
       if (elements.length === 0) {
@@ -117,101 +142,105 @@ export default function ToptanSatisClient() {
     };
 
     document.addEventListener("keydown", onKeyDown);
-
     return () => {
       document.removeEventListener("keydown", onKeyDown);
       lastFocusedRef.current?.focus();
     };
   }, [isOpen]);
 
-  // Autoplay for stand slider (5 saniye)
   useEffect(() => {
-    if (STAND_SLIDES.length <= 1) return;
-
-    const interval = window.setInterval(() => {
-      setActiveSlide((prev) => (prev + 1) % STAND_SLIDES.length);
-    }, 5000);
-
-    return () => window.clearInterval(interval);
-  }, []);
-
-  // Stand slider zoom modal: ESC ve ok tuşları
-  useEffect(() => {
-    if (!isStandModalOpen) return;
+    if (lightboxIndex === null) return;
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
-        setIsStandModalOpen(false);
+        setLightboxIndex(null);
         return;
       }
-
       if (event.key === "ArrowRight") {
         event.preventDefault();
-        setActiveSlide((prev) => (prev + 1) % STAND_SLIDES.length);
-        return;
+        setLightboxIndex((prev) =>
+          prev === null ? null : (prev + 1) % STAND_SLIDES.length
+        );
       }
-
       if (event.key === "ArrowLeft") {
         event.preventDefault();
-        setActiveSlide((prev) =>
-          prev === 0 ? STAND_SLIDES.length - 1 : prev - 1
+        setLightboxIndex((prev) =>
+          prev === null ? null : (prev === 0 ? STAND_SLIDES.length - 1 : prev - 1)
         );
       }
     };
 
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [isStandModalOpen]);
+  }, [lightboxIndex]);
 
-  // 3'lü koli bazlı ürünler için listeyi yükle
   useEffect(() => {
-    const fetchWholesaleProducts = async () => {
+    const loadCatalog = async () => {
       try {
-        const response = await fetch("/api/wholesale-products", {
-          cache: "no-store",
-        });
-        if (!response.ok) {
-          throw new Error("Ürünler yüklenemedi");
-        }
-        const data = await response.json();
-        const rawProducts: any[] = Array.isArray(data?.products)
-          ? (data.products as any[])
+        const [wholesaleRes, retailRes] = await Promise.all([
+          fetch("/api/wholesale-products", { cache: "no-store" }),
+          fetch("/api/products", { cache: "no-store" }),
+        ]);
+
+        if (!wholesaleRes.ok) throw new Error("Ürünler yüklenemedi");
+
+        const wholesaleData = await wholesaleRes.json();
+        const rawProducts: unknown[] = Array.isArray(wholesaleData?.products)
+          ? wholesaleData.products
           : [];
 
-        const mapped: Product[] = rawProducts.map((item) => {
-          const name: string = item.name ?? "";
-          const description: string = item.description ?? "";
-          const image_url: string = item.image_url ?? "";
-          const total_weight: string | null =
-            typeof item.total_weight === "string" && item.total_weight.trim()
-              ? item.total_weight.trim()
+        const mappedWholesale: Product[] = rawProducts.map((item) => {
+          const row = item as Record<string, unknown>;
+          const name = String(row.name ?? "");
+          const description = String(row.description ?? "");
+          const image_url = String(row.image_url ?? "");
+          const total_weight =
+            typeof row.total_weight === "string" && row.total_weight.trim()
+              ? row.total_weight.trim()
               : null;
 
-          const unit_price_text = total_weight ?? null;
-
-          const product: Product = {
-            id: item.id,
+          return {
+            id: row.id as string,
             name,
-            slug: item.slug,
-            price: Number(item.price) || 0,
+            slug: String(row.slug ?? ""),
+            price: Number(row.price) || 0,
             compare_at_price: null,
             stock: 999999,
             description,
             image_url,
             image_url_2: null,
-            unit_price_text,
+            unit_price_text: total_weight,
             content: null,
             origin: null,
-            created_at: item.created_at,
-            updated_at: item.updated_at,
+            created_at: row.created_at as string,
+            updated_at: row.updated_at as string,
             is_wholesale: true,
           };
-
-          return product;
         });
 
-        setWholesaleProducts(mapped);
+        let retailProducts: Product[] = [];
+        if (retailRes.ok) {
+          const retailData = await retailRes.json();
+          const rawRetail = Array.isArray(retailData?.products)
+            ? (retailData.products as Product[])
+            : [];
+          retailProducts = filterRetailStoreProducts(rawRetail);
+        }
+
+        const { products, unmatchedSlugs, missingRetailSlugs } = mergeWholesaleWithRetailImages(
+          mappedWholesale,
+          retailProducts
+        );
+
+        if (unmatchedSlugs.length > 0 || missingRetailSlugs.length > 0) {
+          console.info("[toptan-satis] Görsel eşleştirme:", {
+            unmatchedSlugs,
+            missingRetailSlugs,
+          });
+        }
+
+        setDisplayProducts(products);
       } catch (error) {
         console.error("Toptan ürünleri çekerken hata:", error);
         setWholesaleError(
@@ -222,459 +251,305 @@ export default function ToptanSatisClient() {
       }
     };
 
-    fetchWholesaleProducts();
+    void loadCatalog();
   }, []);
 
+  const filteredProducts = useMemo(() => {
+    let list = displayProducts.filter((product) =>
+      productMatchesWholesaleCategory(product, activeCategory)
+    );
+
+    const q = searchQuery.trim().toLocaleLowerCase("tr-TR");
+    if (q) {
+      list = list.filter((p) => p.name.toLocaleLowerCase("tr-TR").includes(q));
+    }
+
+    return list;
+  }, [displayProducts, activeCategory, searchQuery]);
+
+  const featuredStands = useMemo(
+    () => FEATURED_STAND_INDICES.map((i) => ({ slide: STAND_SLIDES[i], index: i })),
+    []
+  );
+
   return (
-    <main className="bg-white">
-      <section className="bg-gradient-to-br from-green-50 to-amber-50 py-16 md:py-20">
-        <div className="container mx-auto px-4 max-w-5xl">
-          <p className="text-sm font-semibold text-green-700 uppercase tracking-wide">
-            Kurumsal Tedarik
+    <main className="bg-white text-[#242424]">
+      {/* Hero */}
+      <section
+        aria-labelledby="toptan-hero-heading"
+        className="border-b border-[#E8E2D8] bg-[#F5F0E6]"
+      >
+        <div className="mx-auto grid max-w-[1440px] items-center gap-4 px-4 py-5 md:min-h-[340px] md:max-h-[380px] md:grid-cols-[2fr_3fr] md:gap-6 md:px-6 md:py-6 lg:px-8">
+          <div className="order-2 min-w-0 text-center md:order-1 md:text-left">
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#35452E] md:text-sm">
+              2004&apos;tan beri kurumsal tedarik
+            </p>
+            <h1
+              id="toptan-hero-heading"
+              className="mt-2 font-playfair text-[1.65rem] font-semibold leading-tight text-[#242424] md:text-[2rem] lg:text-[2.2rem]"
+            >
+              İşletmenize Değer Katan Lezzetler
+            </h1>
+            <p className="mx-auto mt-3 max-w-lg text-sm leading-relaxed text-[#242424]/75 md:mx-0 md:text-base">
+              Marketler, restoranlar, oteller ve profesyonel mutfaklar için özenle hazırlanan
+              ürünlerimizle işletmenize özel toptan tedarik çözümleri sunuyoruz.
+            </p>
+            <div className="mt-4 flex flex-col items-center gap-2 sm:flex-row sm:justify-center md:justify-start md:gap-3">
+              <button
+                type="button"
+                onClick={openQuoteModal}
+                className="inline-flex min-h-[48px] w-full max-w-xs items-center justify-center rounded-lg bg-[#35452E] px-6 text-base font-semibold text-white transition-colors hover:bg-[#2a3724] sm:w-auto"
+              >
+                Toptan Teklif Al
+              </button>
+              <a
+                href="#toptan-katalog"
+                className="inline-flex min-h-[48px] w-full max-w-xs items-center justify-center rounded-lg border border-[#35452E]/30 bg-white px-6 text-base font-semibold text-[#35452E] transition-colors hover:bg-[#F7F3E8] sm:w-auto"
+              >
+                Ürünleri İncele
+              </a>
+            </div>
+          </div>
+
+          <div className="order-1 min-w-0 md:order-2 md:flex md:h-full md:max-h-[340px] md:items-center md:justify-end">
+            <Image
+              src={HERO_IMAGE}
+              alt="Tek Lezzet toptan kavanoz ürünleri"
+              width={1024}
+              height={524}
+              className="h-auto w-full max-h-[220px] object-contain object-center sm:max-h-[260px] md:max-h-[340px] md:w-full"
+              sizes="(max-width: 768px) 100vw, 58vw"
+              priority
+            />
+          </div>
+        </div>
+      </section>
+
+      <div className="mx-auto max-w-[1440px] px-4 md:px-6 lg:px-8">
+        <RetailPartnersStrip title="Lezzetlerimizi Tercih Eden İş Ortaklarımız" />
+
+        {/* Market rafları — öne çıkan 3 görsel */}
+        <section className="py-5 md:py-6" aria-labelledby="toptan-stands-heading">
+          <h2
+            id="toptan-stands-heading"
+            className="text-center font-playfair text-lg font-semibold text-[#242424] md:text-xl"
+          >
+            Türkiye&apos;nin Seçkin Marketlerinde Tek Lezzet
+          </h2>
+
+          <div className="mt-3 hidden gap-3 md:grid md:grid-cols-3">
+            {featuredStands.map(({ slide, index }) => (
+              <button
+                key={slide.src}
+                type="button"
+                onClick={() => setLightboxIndex(index)}
+                className="relative h-[250px] overflow-hidden rounded-lg bg-[#F7F3E8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#35452E] lg:h-[270px]"
+              >
+                <Image
+                  src={slide.src}
+                  alt={slide.alt}
+                  fill
+                  className="object-cover"
+                  sizes="33vw"
+                />
+              </button>
+            ))}
+          </div>
+
+          <div
+            className="mt-3 flex gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden md:hidden"
+            aria-label="Öne çıkan market standı fotoğrafları"
+          >
+            {featuredStands.map(({ slide, index }) => (
+              <button
+                key={slide.src}
+                type="button"
+                onClick={() => setLightboxIndex(index)}
+                className="relative h-[220px] w-[78vw] max-w-[300px] shrink-0 overflow-hidden rounded-lg bg-[#F7F3E8]"
+              >
+                <Image src={slide.src} alt={slide.alt} fill className="object-cover" sizes="78vw" />
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-3 text-center">
+            <button
+              type="button"
+              onClick={() => setLightboxIndex(0)}
+              className="text-sm font-semibold text-[#35452E] underline-offset-2 hover:underline"
+            >
+              Tüm Saha Uygulamalarımızı Görüntüle
+            </button>
+          </div>
+        </section>
+      </div>
+
+      {/* Catalog — tam genişlik beyaz */}
+      <section
+        id="toptan-katalog"
+        className="scroll-mt-24 bg-white py-8 md:py-10"
+        aria-labelledby="toptan-catalog-heading"
+      >
+        <div className="mx-auto max-w-[1440px] px-4 md:px-6 lg:px-8">
+          <h2
+            id="toptan-catalog-heading"
+            className="text-center font-playfair text-xl font-semibold text-[#242424] md:text-left md:text-2xl"
+          >
+            Toptan Ürün Kataloğumuz
+          </h2>
+          <p className="mt-2 text-center text-sm text-[#242424]/75 md:text-left md:text-base">
+            İşletmenizin ihtiyaçlarına uygun ürünlerimizi keşfedin.
           </p>
-          <h1 className="mt-3 text-3xl md:text-4xl font-extrabold text-gray-900 leading-tight">
-            Tek Lezzet Firması Olarak Toptan Hizmet Verdiğimiz Müşteri Portföyleri
-          </h1>
 
-          <div className="mt-5 md:mt-6 md:flex md:items-center md:justify-between md:gap-10">
-            <ol className="text-lg text-gray-700 leading-relaxed list-decimal pl-6 space-y-2 md:mt-0 md:flex-1">
-              <li>Zincir Marketler ve Yerel Marketler</li>
-              <li>Manavlar</li>
-              <li>Restoranlar</li>
-              <li>Oteller</li>
-              <li>Şarküteriler</li>
-              <li>Yemekhaneler ve Catering Firmaları</li>
-              <li>Meyve ve Sebze Halleri</li>
-              <li>Yurt Dışı İhracat</li>
-            </ol>
+          <div className="mt-5 space-y-4">
+            <label className="block">
+              <span className="sr-only">Ürün ara</span>
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Ürün ara..."
+                className="w-full rounded-lg border border-[#E8E2D8] bg-white px-4 py-3 text-sm text-[#242424] placeholder:text-[#242424]/45 focus:border-[#35452E]/40 focus:outline-none focus:ring-2 focus:ring-[#35452E]/15"
+              />
+            </label>
 
-            {/* Güven satırı - Trendyol */}
+            <div
+              className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+              role="tablist"
+              aria-label="Toptan ürün kategorileri"
+            >
+              {WHOLESALE_CATEGORY_FILTERS.map((tab) => {
+                const selected = activeCategory === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    onClick={() => setActiveCategory(tab.id)}
+                    className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2.5 text-sm font-medium transition-colors ${
+                      selected ? "bg-[#35452E] text-white" : "bg-[#F7F3E8] text-[#242424]"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {wholesaleLoading && (
+            <p className="py-10 text-center text-sm text-[#242424]/65">Toptan ürünler yükleniyor…</p>
+          )}
+
+          {wholesaleError && !wholesaleLoading && (
+            <p className="py-10 text-center text-sm font-medium text-red-700">{wholesaleError}</p>
+          )}
+
+          {!wholesaleLoading && !wholesaleError && filteredProducts.length === 0 && (
+            <p className="py-10 text-center text-sm text-[#242424]/65">
+              {displayProducts.length === 0
+                ? "Şu anda listelenecek toptan ürün bulunamadı."
+                : "Arama veya kategori filtresine uygun ürün bulunamadı."}
+            </p>
+          )}
+
+          {!wholesaleLoading && !wholesaleError && filteredProducts.length > 0 && (
+            <div className={`mt-8 ${productGridClass}`}>
+              {filteredProducts.map((product) => (
+                <RetailProductCard
+                  key={product.id}
+                  variant="wholesale"
+                  product={product}
+                  onWholesaleQuote={openQuoteModal}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      <div className="mx-auto max-w-[1440px] px-4 md:px-6 lg:px-8">
+        {/* Sectors */}
+        <section className="py-6 md:py-8" aria-labelledby="toptan-sectors-heading">
+          <h2
+            id="toptan-sectors-heading"
+            className="text-center font-playfair text-lg font-semibold text-[#242424] md:text-xl"
+          >
+            Kimlere Hizmet Veriyoruz?
+          </h2>
+          <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:flex lg:flex-wrap lg:justify-center lg:gap-x-5 lg:gap-y-3">
+            {SECTORS.map(({ label, icon: Icon }) => (
+              <li
+                key={label}
+                className="flex items-center gap-2 rounded-lg bg-[#F7F3E8] px-3 py-2.5 text-left text-xs font-medium text-[#242424] sm:text-sm lg:shrink-0 lg:bg-transparent lg:px-0 lg:py-0"
+              >
+                <Icon className="h-4 w-4 shrink-0 text-[#35452E]" strokeWidth={1.75} aria-hidden />
+                <span className="leading-snug">{label}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {/* Conditions */}
+        <section
+          className="border-t border-[#E8E2D8] bg-[#F7F3E8] py-6 md:py-7 md:bg-transparent"
+          aria-labelledby="toptan-conditions-heading"
+        >
+          <div className="md:rounded-lg md:bg-[#F7F3E8] md:px-5 md:py-5">
+            <h2
+              id="toptan-conditions-heading"
+              className="font-playfair text-base font-semibold text-[#242424] md:text-lg"
+            >
+              Toptan Satış Koşulları
+            </h2>
+            <ul className="mt-3 space-y-1.5 text-sm leading-relaxed text-[#242424]/80">
+              <li>3&apos;lü koli bazlı fiyatlandırma uygulanmaktadır.</li>
+              <li>Tüm ürünlerimiz adres teslim olarak sevk edilmektedir.</li>
+              <li>İstanbul bölgesi için özel fiyatlandırma sunulmaktadır.</li>
+              <li>Ürünlerimize +%1 KDV uygulanır.</li>
+            </ul>
+          </div>
+        </section>
+      </div>
+
+      {/* Contact band */}
+      <section
+        className="bg-[#35452E] py-8 text-white md:py-10"
+        aria-labelledby="toptan-contact-heading"
+      >
+        <div className="mx-auto max-w-[1440px] px-4 text-center md:px-6 lg:px-8">
+          <h2 id="toptan-contact-heading" className="font-playfair text-xl font-semibold md:text-2xl">
+            Birlikte Çalışalım
+          </h2>
+          <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-white/85 md:text-base">
+            İşletmenize özel ürün seçenekleri ve toptan fiyat teklifleri için bizimle iletişime geçin.
+          </p>
+          <div className="mt-5 flex flex-col items-center justify-center gap-2 sm:flex-row sm:gap-3">
             <a
-              href="https://www.trendyol.com/magaza/tek-lezzet-m-332261?channelId=1&sst=0&sk=1"
+              href={whatsappLink}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-4 md:mt-0 inline-flex flex-wrap items-center gap-3 text-sm text-gray-700 font-medium hover:underline transition duration-200 md:flex-1 md:max-w-xs md:self-center"
+              className="inline-flex min-h-[48px] w-full max-w-xs items-center justify-center rounded-lg bg-white px-6 text-base font-semibold text-[#35452E] transition-colors hover:bg-[#F7F3E8] sm:w-auto"
             >
-              <span className="inline-flex items-center">
-                <Image
-                  src="/trendyol-seeklogo.webp"
-                  alt="Trendyol logosu"
-                  width={80}
-                  height={20}
-                  className="h-5 w-auto"
-                />
-              </span>
-              <span className="flex flex-col text-left leading-tight">
-                <span>Tek Lezzet, Trendyol'da da aktif satış yapmaktadır.</span>
-                <span className="text-xs text-gray-500">
-                  Resmi mağazamızı ziyaret edin →
-                </span>
-              </span>
+              WhatsApp&apos;tan Teklif Al
+            </a>
+            <a
+              href="tel:+905532350634"
+              className="inline-flex min-h-[48px] w-full max-w-xs items-center justify-center rounded-lg border border-white/35 px-6 text-base font-semibold text-white transition-colors hover:bg-white/10 sm:w-auto"
+            >
+              Bizi Arayın
             </a>
           </div>
         </div>
       </section>
 
-      {/* Lezzetlerimizi Tercih Eden İş Ortaklarımız - Logo Bölümü */}
-      <div className="mt-10 md:mt-12">
-        <PartnersLogos />
-      </div>
-
-      {/* Saha Uygulamaları & Market Standları Slider */}
-      {STAND_SLIDES.length > 0 && (
-        <section className="py-10 md:py-14">
-          <div className="container mx-auto px-4 max-w-5xl">
-            <div className="text-center mb-6 md:mb-8">
-              <h2 className="text-2xl md:text-3xl font-bold text-gray-900">
-                Saha Uygulamalarımız &amp; Market Standlarımız
-              </h2>
-              <p className="mt-2 text-gray-700">
-                Ürünlerimizin raf ve stant yerleşimlerinden örnekler.
-              </p>
-            </div>
-
-            <div
-              className="relative w-full max-w-4xl mx-auto"
-              aria-roledescription="carousel"
-              aria-label="Saha uygulamaları ve market standı görselleri"
-            >
-              <div
-                className="relative w-full overflow-hidden rounded-xl shadow-lg bg-black group cursor-pointer"
-                onClick={() => setIsStandModalOpen(true)}
-              >
-                <div className="relative w-full pb-[56.25%] transition-transform duration-300 group-hover:scale-105">
-                  <Image
-                    key={STAND_SLIDES[activeSlide]?.src}
-                    src={STAND_SLIDES[activeSlide]?.src}
-                    alt={STAND_SLIDES[activeSlide]?.alt}
-                    fill
-                    className="object-cover"
-                    loading="lazy"
-                  />
-                </div>
-
-                {/* Sol ok */}
-                <button
-                  type="button"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    setActiveSlide((prev) =>
-                      prev === 0 ? STAND_SLIDES.length - 1 : prev - 1
-                    );
-                  }}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-white/80 p-2 text-gray-800 shadow-md hover:bg-white transition-colors"
-                  aria-label="Önceki görsel"
-                >
-                  <svg
-                    className="h-5 w-5"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M15 19l-7-7 7-7"
-                    />
-                  </svg>
-                </button>
-
-                {/* Sağ ok */}
-                <button
-                  type="button"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    setActiveSlide(
-                      (prev) => (prev + 1) % STAND_SLIDES.length
-                    );
-                  }}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-white/80 p-2 text-gray-800 shadow-md hover:bg-white transition-colors"
-                  aria-label="Sonraki görsel"
-                >
-                  <svg
-                    className="h-5 w-5"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M9 5l7 7-7 7"
-                    />
-                  </svg>
-                </button>
-              </div>
-
-              {/* Dots navigation */}
-              <div className="mt-4 flex justify-center gap-2">
-                {STAND_SLIDES.map((slide, index) => (
-                  <button
-                    key={slide.src}
-                    type="button"
-                    onClick={() => setActiveSlide(index)}
-                    className={`h-2.5 w-2.5 rounded-full transition-colors ${
-                      index === activeSlide
-                        ? "bg-green-700"
-                        : "bg-gray-300 hover:bg-gray-400"
-                    }`}
-                    aria-label={`Görsel ${index + 1}`}
-                    aria-pressed={index === activeSlide}
-                  />
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* Toptan satış bilgilendirme kutusu + ürün grid */}
-      <section className="bg-white py-10 px-4">
-        <div className="max-w-6xl mx-auto">
-          <div className="relative bg-white rounded-2xl shadow-sm p-8 max-w-4xl mx-auto mt-10 mb-12 border border-green-600/30 hover:border-green-700/50 transition duration-200">
-            <p className="text-xs tracking-widest text-gray-500 uppercase mb-4">
-              Toptan Satış Koşulları
-            </p>
-
-            <div className="space-y-2 text-sm text-gray-700 leading-relaxed">
-              <p>3&apos;lü koli bazlı fiyatlandırma uygulanmaktadır.</p>
-              <p>Tüm ürünlerimiz adres teslim olarak sevk edilmektedir.</p>
-              <p>İstanbul bölgesi için özel fiyatlandırma sunulmaktadır.</p>
-              <p>Ürünlerimize +%1 KDV uygulanır.</p>
-            </div>
-          </div>
-
-          {wholesaleLoading && (
-            <div className="text-center text-gray-600 py-8">
-              Toptan ürünler yükleniyor...
-            </div>
-          )}
-
-          {wholesaleError && !wholesaleLoading && (
-            <div className="text-center text-red-600 font-semibold py-8">
-              {wholesaleError}
-            </div>
-          )}
-
-          {!wholesaleLoading &&
-            !wholesaleError &&
-            wholesaleProducts.length === 0 && (
-              <div className="text-center text-gray-600 py-8">
-                Şu anda listelenecek toptan ürün bulunamadı.
-              </div>
-            )}
-
-          {!wholesaleLoading &&
-            !wholesaleError &&
-            wholesaleProducts.length > 0 && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8 max-w-6xl mx-auto">
-                {wholesaleProducts.map((product) => (
-                  <div
-                    key={product.id}
-                    className="flex h-full min-h-[400px] flex-col bg-white rounded-xl shadow-sm border border-gray-100 hover:shadow-md hover:-translate-y-1 transition duration-200"
-                  >
-                    {/* Ürün görseli */}
-                    <Link
-                      href={`/toptan/${product.slug}`}
-                      className="relative w-full aspect-square overflow-hidden rounded-t-xl bg-gray-100 block"
-                    >
-                      {product.image_url && (
-                        <Image
-                          src={product.image_url}
-                          alt={product.name}
-                          fill
-                          className="object-cover"
-                          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                        />
-                      )}
-                    </Link>
-
-                    {/* İçerik alanı + buton */}
-                    <div className="flex flex-1 flex-col justify-between p-5">
-                      <div>
-                        <h3 className="font-semibold text-lg text-gray-900">
-                          {product.name}
-                        </h3>
-                      </div>
-
-                      <div className="mt-4">
-                        <button
-                          type="button"
-                          onClick={() => setIsOpen(true)}
-                          className="w-full py-2.5 bg-green-700 text-white rounded-lg text-sm font-semibold hover:bg-green-800 transition-colors"
-                        >
-                          Toptan Fiyat Teklifi Al
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-        </div>
-      </section>
-
-      {/* CTA - Toptan Fiyat Teklifi Al (Sayfa altı) */}
-      <section className="py-12 px-4 bg-white">
-        <div className="container mx-auto max-w-5xl text-center">
-          <button
-            type="button"
-            onClick={() => setIsOpen(true)}
-            className="inline-flex items-center justify-center rounded-xl bg-green-700 px-8 py-4 text-white text-base md:text-lg font-semibold shadow-md hover:bg-green-800 transition-colors"
-          >
-            Toptan Fiyat Teklifi Al
-          </button>
-        </div>
-      </section>
-
-      {/* Stand görselleri için fullscreen zoom modal */}
-      {isStandModalOpen && STAND_SLIDES.length > 0 && (
-        <div
-          className="fixed inset-0 z-[9999] flex items-center justify-center h-screen w-screen bg-black/90"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Saha uygulamaları ve market standı görsel önizleme"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) {
-              setIsStandModalOpen(false);
-            }
-          }}
-        >
-          {/* Kapat butonu */}
-          <button
-            type="button"
-            onClick={() => setIsStandModalOpen(false)}
-            className="absolute top-6 right-6 z-[10000] rounded-full bg-white/80 p-2 text-gray-800 shadow-md hover:bg-white transition-colors"
-            aria-label="Görsel önizlemeyi kapat"
-          >
-            <svg
-              className="h-5 w-5"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M6 18L18 6M6 6l12 12"
-              />
-            </svg>
-          </button>
-
-          <div className="relative max-w-5xl w-full flex items-center justify-center px-4">
-            <div className="relative rounded-xl overflow-hidden bg-black">
-              <Image
-                key={STAND_SLIDES[activeSlide]?.src}
-                src={STAND_SLIDES[activeSlide]?.src}
-                alt={STAND_SLIDES[activeSlide]?.alt}
-                width={1920}
-                height={1080}
-                className="max-h-[90vh] w-auto object-contain"
-                loading="lazy"
-              />
-
-              {/* Sol ok - modal içi */}
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  setActiveSlide((prev) =>
-                    prev === 0 ? STAND_SLIDES.length - 1 : prev - 1
-                  );
-                }}
-                className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-white/80 p-3 text-gray-800 shadow-md hover:bg-white transition-colors"
-                aria-label="Önceki görsele geç"
-              >
-                <svg
-                  className="h-6 w-6"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M15 19l-7-7 7-7"
-                  />
-                </svg>
-              </button>
-
-              {/* Sağ ok - modal içi */}
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  setActiveSlide(
-                    (prev) => (prev + 1) % STAND_SLIDES.length
-                  );
-                }}
-                className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-white/80 p-3 text-gray-800 shadow-md hover:bg-white transition-colors"
-                aria-label="Sonraki görsele geç"
-              >
-                <svg
-                  className="h-6 w-6"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M9 5l7 7-7 7"
-                  />
-                </svg>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      <section className="py-12 md:py-16">
-        <div className="container mx-auto px-4 max-w-5xl space-y-10">
-          <section>
-            <h2 className="text-2xl font-bold text-gray-900">
-              Toptan Satışı Yapılan Ürün Grupları
-            </h2>
-            <ul className="mt-4 space-y-2 text-gray-700 list-disc list-inside">
-              <li>Enginar bazlı ürünler</li>
-              <li>Zeytinyağlı hazır yemekler</li>
-              <li>Kavanoz ve vakumlu ürünler</li>
-            </ul>
-          </section>
-
-          <section>
-            <h2 className="text-2xl font-bold text-gray-900">Neden Tek Lezzet?</h2>
-            <div className="mt-4 grid gap-4 md:grid-cols-2">
-              <div className="rounded-xl border border-gray-200 p-5">
-                <h3 className="font-semibold text-gray-900">Sürdürülebilir Tedarik</h3>
-                <p className="mt-2 text-gray-700 text-sm leading-relaxed">
-                  Planlı üretim ve güçlü operasyon altyapısı ile düzenli teslimat sağlar.
-                </p>
-              </div>
-              <div className="rounded-xl border border-gray-200 p-5">
-                <h3 className="font-semibold text-gray-900">Kurumsal Çözüm Odaklılık</h3>
-                <p className="mt-2 text-gray-700 text-sm leading-relaxed">
-                  İşletme ihtiyaçlarına göre esnek paketleme ve ürün planlaması sunarız.
-                </p>
-              </div>
-              <div className="rounded-xl border border-gray-200 p-5">
-                <h3 className="font-semibold text-gray-900">Standart Kalite</h3>
-                <p className="mt-2 text-gray-700 text-sm leading-relaxed">
-                  Ürünlerimiz kurumsal kalite beklentilerini karşılayacak şekilde hazırlanır.
-                </p>
-              </div>
-              <div className="rounded-xl border border-gray-200 p-5">
-                <h3 className="font-semibold text-gray-900">Hızlı Teklif Süreci</h3>
-                <p className="mt-2 text-gray-700 text-sm leading-relaxed">
-                  Talebiniz doğrultusunda kısa sürede geri dönüş ve teklif sunarız.
-                </p>
-              </div>
-            </div>
-          </section>
-
-          <section>
-            <h2 className="text-2xl font-bold text-gray-900">
-              Toptan Satış Süreci Nasıl İşler?
-            </h2>
-            <ol className="mt-4 space-y-3 text-gray-700 list-decimal list-inside">
-              <li>İhtiyaçlarınızı ve ürün grubunu belirleyin.</li>
-              <li>İletişim kanallarımızdan teklif talebinizi iletin.</li>
-              <li>Ürün, paketleme ve teslimat detaylarında birlikte planlama yapalım.</li>
-              <li>Onay sonrası üretim ve sevkiyat sürecini başlatalım.</li>
-            </ol>
-          </section>
-
-          <section className="rounded-2xl bg-green-50 border border-green-100 p-6 md:p-8">
-            <h2 className="text-2xl font-bold text-gray-900">Toptan Fiyat Teklifi Alın</h2>
-            <p className="mt-3 text-gray-700 leading-relaxed">
-              İşletmenize özel toptan teklif için bize ulaşın, ihtiyaçlarınıza uygun
-              tedarik planını birlikte oluşturup hızlıca tekliflendirelim.
-            </p>
-            <div className="mt-6">
-              <button
-                type="button"
-                onClick={() => setIsOpen(true)}
-                className="inline-flex items-center justify-center rounded-xl bg-green-700 px-6 py-3 text-white font-semibold shadow-sm hover:bg-green-800 transition-colors"
-              >
-                Toptan Fiyat Teklifi Al
-              </button>
-            </div>
-          </section>
-        </div>
-      </section>
-
+      {/* Quote modal */}
       {isOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 py-6"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 px-4 py-6"
           onClick={(event) => {
-            if (event.target === event.currentTarget) {
-              closeModal();
-            }
+            if (event.target === event.currentTarget) closeModal();
           }}
         >
           <div
@@ -683,19 +558,16 @@ export default function ToptanSatisClient() {
             aria-modal="true"
             aria-labelledby="toptan-modal-title"
             tabIndex={-1}
-            className="w-full max-w-lg rounded-2xl bg-white shadow-xl outline-none md:rounded-2xl md:px-8 md:py-7 px-6 py-6"
+            className="w-full max-w-lg rounded-xl bg-white outline-none px-6 py-6 md:px-8 md:py-7"
           >
             <div className="flex items-start justify-between gap-4">
-              <h3
-                id="toptan-modal-title"
-                className="text-xl md:text-2xl font-bold text-gray-900"
-              >
+              <h3 id="toptan-modal-title" className="text-xl font-semibold text-[#242424] md:text-2xl">
                 Toptan Satış İçin Bizimle İletişime Geçin
               </h3>
               <button
                 type="button"
                 onClick={closeModal}
-                className="rounded-full p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+                className="rounded-full p-2 text-[#242424]/55 transition-colors hover:bg-[#F7F3E8] hover:text-[#242424]"
                 aria-label="Kapat"
               >
                 <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor">
@@ -703,32 +575,97 @@ export default function ToptanSatisClient() {
                 </svg>
               </button>
             </div>
-            <p className="mt-3 text-gray-700">
-              İşletmenize özel toptan fiyat teklifi almak için aşağıdaki iletişim
-              kanallarından birini seçebilirsiniz.
+            <p className="mt-3 text-sm leading-relaxed text-[#242424]/75">
+              İşletmenize özel toptan fiyat teklifi almak için aşağıdaki iletişim kanallarından
+              birini seçebilirsiniz.
             </p>
             <div className="mt-6 grid gap-3">
               <a
                 href={whatsappLink}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center rounded-xl bg-green-700 px-5 py-3 text-white font-semibold hover:bg-green-800 transition-colors"
+                className="inline-flex items-center justify-center rounded-lg bg-[#35452E] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#2a3724]"
               >
-                WhatsApp’tan Yazın
+                WhatsApp&apos;tan Yazın
               </a>
               <a
                 href="tel:+905532350634"
-                className="inline-flex items-center justify-center rounded-xl border border-gray-200 px-5 py-3 text-gray-800 font-semibold hover:bg-gray-50 transition-colors"
+                className="inline-flex items-center justify-center rounded-lg border border-[#E8E2D8] px-5 py-3 text-sm font-semibold text-[#242424] transition-colors hover:bg-[#F7F3E8]"
               >
                 Hemen Arayın
               </a>
               <a
                 href="mailto:mustafaerenalkan@gmail.com"
-                className="inline-flex items-center justify-center rounded-xl border border-gray-200 px-5 py-3 text-gray-800 font-semibold hover:bg-gray-50 transition-colors"
+                className="inline-flex items-center justify-center rounded-lg border border-[#E8E2D8] px-5 py-3 text-sm font-semibold text-[#242424] transition-colors hover:bg-[#F7F3E8]"
               >
                 E-posta Gönderin
               </a>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Stand lightbox */}
+      {lightboxIndex !== null && (
+        <div
+          className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/90 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Market standı görsel önizleme"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setLightboxIndex(null);
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxIndex(null)}
+            className="absolute right-4 top-4 rounded-full bg-white/90 p-2 text-[#242424] md:right-6 md:top-6"
+            aria-label="Kapat"
+          >
+            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+
+          <div className="relative flex max-h-[90vh] w-full max-w-5xl items-center justify-center">
+            <Image
+              src={STAND_SLIDES[lightboxIndex].src}
+              alt={STAND_SLIDES[lightboxIndex].alt}
+              width={1920}
+              height={1080}
+              className="max-h-[85vh] w-auto object-contain"
+            />
+
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                setLightboxIndex((prev) =>
+                  prev === null ? null : (prev === 0 ? STAND_SLIDES.length - 1 : prev - 1)
+                );
+              }}
+              className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-white/90 p-2 md:left-0"
+              aria-label="Önceki görsel"
+            >
+              <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                setLightboxIndex((prev) =>
+                  prev === null ? null : (prev + 1) % STAND_SLIDES.length
+                );
+              }}
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-white/90 p-2 md:right-0"
+              aria-label="Sonraki görsel"
+            >
+              <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
           </div>
         </div>
       )}

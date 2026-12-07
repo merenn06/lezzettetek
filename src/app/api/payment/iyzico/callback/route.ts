@@ -4,6 +4,16 @@ import { sendOrderPurchaseCapi } from '@/lib/meta/send-order-purchase-capi';
 import { retrieveCheckoutForm } from '@/lib/iyzico/checkout';
 import type { IyzicoRetrieveResult } from '@/lib/iyzico/types';
 import { createYurticiShipmentForOrder } from '@/lib/shipping/yurtici';
+import { restoreCustomBoxStockForCancelledOrder } from '@/lib/custom-box/restore-order-stock';
+import { recommitCustomBoxStockAfterLatePayment } from '@/lib/custom-box/recommit-order-stock';
+import { fetchOnlinePaymentDiscountSettings } from '@/lib/payment/online-discount-settings';
+import {
+  computeIyzicoCheckoutTotals,
+  iyzicoTotalMatchesStoredOrder,
+} from '@/lib/payment/iyzico-order-total';
+import { splitOrderItemsForIyzico } from '@/lib/payment/iyzico-basket';
+import { fetchOrderPurchaseAnalyticsLines } from '@/lib/analytics/fetch-order-purchase-lines';
+import { dispatchEmailsAfterIyzicoPaid } from '@/lib/email/dispatch-order-emails';
 
 const sb = supabase!;
 
@@ -123,7 +133,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       
       // Update order with failure status
       try {
-        await sb
+        const { data: failedRows } = await sb
           .from('orders')
           .update({
             status: 'payment_failed',
@@ -132,7 +142,13 @@ export async function POST(req: NextRequest): Promise<Response> {
             payment_status: 'failed',
             iyzico_payment_id: result.paymentId || null,
           })
-          .eq('id', orderId);
+          .eq('id', orderId)
+          .in('status', ['pending_payment', 'payment_failed'])
+          .neq('payment_status', 'paid')
+          .select('id');
+        if (failedRows?.length) {
+          await restoreCustomBoxStockForCancelledOrder(orderId);
+        }
       } catch (err) {
         console.error('[iyzico-callback] Order update error:', err);
       }
@@ -158,8 +174,87 @@ export async function POST(req: NextRequest): Promise<Response> {
     // Update order based on payment status
     if (paymentStatus === 'SUCCESS') {
       console.log(`[iyzico-callback] Payment successful for order ${orderId}`);
-      
-      const updateData: any = {
+
+      const { data: existingOrder } = await sb
+        .from('orders')
+        .select('status, payment_status')
+        .eq('id', orderId)
+        .maybeSingle();
+
+      if (
+        existingOrder?.status === 'paid' ||
+        existingOrder?.payment_status === 'paid'
+      ) {
+        return createRedirect(req, `/tesekkurler?orderId=${encodeURIComponent(orderId)}`);
+      }
+
+      const { data: payableOrder } = await sb
+        .from('orders')
+        .select('*')
+        .eq('id', orderId)
+        .maybeSingle();
+
+      const { data: payableItems } = await sb
+        .from('order_items')
+        .select('*')
+        .eq('order_id', orderId);
+
+      let paidAmountLooksValid = true;
+      let expectedPayableTotal: number | null = null;
+      if (paidPrice && payableOrder && payableItems?.length) {
+        const { productSubtotal, boxSubtotal } = splitOrderItemsForIyzico(payableItems);
+        const onlineSettings = await fetchOnlinePaymentDiscountSettings();
+        expectedPayableTotal = computeIyzicoCheckoutTotals({
+          productSubtotal,
+          boxSubtotal,
+          campaignCode: payableOrder.campaign_code,
+          order: payableOrder,
+          onlineSettings,
+        }).total;
+        const paidNum = parseFloat(String(paidPrice));
+        paidAmountLooksValid = iyzicoTotalMatchesStoredOrder(paidNum, expectedPayableTotal);
+        if (!paidAmountLooksValid) {
+          console.error('[iyzico-callback] Paid price mismatch vs server recompute', {
+            orderId,
+            paidPrice: paidNum,
+            expected: expectedPayableTotal,
+            storedTotal: payableOrder.total_price,
+          });
+        } else if (!iyzicoTotalMatchesStoredOrder(Number(payableOrder.total_price), expectedPayableTotal)) {
+          console.warn('[iyzico-callback] Stored order.total_price differs from recompute; paid matches recompute', {
+            orderId,
+            storedTotal: payableOrder.total_price,
+            expected: expectedPayableTotal,
+          });
+        }
+      }
+
+      if (paidPrice && payableOrder && payableItems?.length && !paidAmountLooksValid) {
+        const paidNum = parseFloat(String(paidPrice));
+        try {
+          await sb
+            .from('orders')
+            .update({
+              payment_provider: 'iyzico',
+              payment_token: token,
+              iyzico_payment_id: paymentId || null,
+              payment_status: null,
+              status: 'pending_payment',
+              payment_error_message: `paid_price_mismatch:paid=${paidNum}:expected=${expectedPayableTotal ?? 'n/a'}`,
+            })
+            .eq('id', orderId)
+            .in('status', ['pending_payment', 'payment_failed'])
+            .neq('payment_status', 'paid');
+        } catch (mismatchErr) {
+          console.error('[iyzico-callback] mismatch handling failed', mismatchErr);
+        }
+        return createRedirect(
+          req,
+          `/tesekkurler?orderId=${encodeURIComponent(orderId)}&payment_review=1`
+        );
+      }
+
+      const updateData: Record<string, unknown> = {
         status: 'paid',
         payment_provider: 'iyzico',
         payment_token: token,
@@ -168,20 +263,40 @@ export async function POST(req: NextRequest): Promise<Response> {
         iyzico_payment_id: paymentId || null,
       };
 
-      // Add paidPrice if available
-      if (paidPrice) {
-        updateData.total_price = parseFloat(paidPrice);
+      if (paidPrice && paidAmountLooksValid) {
+        updateData.total_price = parseFloat(String(paidPrice));
       }
 
-      const { error: updateError } = await sb
+      const { data: paidRows, error: updateError } = await sb
         .from('orders')
         .update(updateData)
-        .eq('id', orderId);
+        .eq('id', orderId)
+        .in('status', ['pending_payment', 'payment_failed'])
+        .neq('payment_status', 'paid')
+        .select('id');
 
       if (updateError) {
         console.error('[iyzico-callback] Order update error:', updateError);
-        // Still redirect to success page, but log the error
         return createRedirect(req, `/tesekkurler?orderId=${encodeURIComponent(orderId)}`);
+      }
+
+      if (!paidRows?.length) {
+        const { data: again } = await sb
+          .from('orders')
+          .select('status, payment_status')
+          .eq('id', orderId)
+          .maybeSingle();
+        if (again?.status === 'paid' || again?.payment_status === 'paid') {
+          return createRedirect(req, `/tesekkurler?orderId=${encodeURIComponent(orderId)}`);
+        }
+        console.warn(`[iyzico-callback] SUCCESS but order ${orderId} not in payable state`);
+        return createRedirect(req, `/odeme-basarisiz?orderId=${encodeURIComponent(orderId)}&reason=${encodeURIComponent('Sipariş durumu ödeme için uygun değil')}`);
+      }
+
+      try {
+        await recommitCustomBoxStockAfterLatePayment(sb, orderId);
+      } catch (recommitErr) {
+        console.error('[iyzico-callback] custom box recommit after late payment:', recommitErr);
       }
 
       console.log(`[iyzico-callback] Order ${orderId} updated successfully as paid`);
@@ -194,21 +309,20 @@ export async function POST(req: NextRequest): Promise<Response> {
         .eq('id', orderId)
         .single();
 
-      const { data: purchaseItems } = await sb
-        .from('order_items')
-        .select('product_id, quantity, unit_price')
-        .eq('order_id', orderId);
+      const purchaseAnalytics = await fetchOrderPurchaseAnalyticsLines(orderId);
 
       await sendOrderPurchaseCapi({
         order: purchaseOrder ?? { id: orderId },
-        items: (purchaseItems ?? []).map((item) => ({
-          product_id: item.product_id,
-          quantity: item.quantity,
-          unit_price: item.unit_price,
-        })),
+        items: purchaseAnalytics?.metaItems ?? [],
         snapshot: null,
         requireDbClaim: true,
       });
+
+      try {
+        await dispatchEmailsAfterIyzicoPaid(orderId);
+      } catch (mailErr) {
+        console.error('[iyzico-callback] order email dispatch failed:', mailErr);
+      }
 
       // Automatically create Yurtiçi shipment after successful payment
       try {
@@ -251,10 +365,16 @@ export async function POST(req: NextRequest): Promise<Response> {
       }
 
       try {
-        await sb
+        const { data: failedRows } = await sb
           .from('orders')
           .update(updateData)
-          .eq('id', orderId);
+          .eq('id', orderId)
+          .in('status', ['pending_payment', 'payment_failed'])
+          .neq('payment_status', 'paid')
+          .select('id');
+        if (failedRows?.length) {
+          await restoreCustomBoxStockForCancelledOrder(orderId);
+        }
       } catch (err) {
         console.error('[iyzico-callback] Order update error:', err);
       }

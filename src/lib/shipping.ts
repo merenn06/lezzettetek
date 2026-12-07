@@ -1,18 +1,20 @@
 /**
- * Shipping fee calculation constants and functions
+ * Perakende kargo ücreti — tüm UI ve sunucu hesapları bu modülü kullanır.
  */
-export const BASE_SHIPPING_FEE = 150.0;
-export const FREE_SHIPPING_THRESHOLD = 750.0;
+export const BASE_SHIPPING_FEE = 100.0;
+export const FREE_SHIPPING_THRESHOLD = 1990.0;
+
 /** Kapıda ödeme hizmet bedeli (TL). Ürün + kargo dışında ek ücret yok. */
 export const COD_FEE = 0;
 
 /**
- * Calculate shipping fee based on subtotal
- * @param subtotal - Cart subtotal amount
- * @returns Shipping fee (0 if free shipping threshold is met)
+ * Kargo ücreti (indirim sonrası ürün toplamına göre).
  */
-export function calculateShipping(subtotal: number): number {
-  if (subtotal >= FREE_SHIPPING_THRESHOLD) {
+export function calculateShipping(shippingEligibleProductSubtotal: number): number {
+  if (shippingEligibleProductSubtotal <= 0) {
+    return 0;
+  }
+  if (shippingEligibleProductSubtotal >= FREE_SHIPPING_THRESHOLD) {
     return 0;
   }
   return BASE_SHIPPING_FEE;
@@ -22,21 +24,23 @@ export function calculateCodFee(isCod: boolean): number {
   return isCod ? COD_FEE : 0;
 }
 
-/**
- * Calculate remaining amount for free shipping
- * @param subtotal - Cart subtotal amount
- * @returns Remaining amount needed for free shipping, or 0 if already eligible
- */
-export function remainingForFreeShipping(subtotal: number): number {
-  if (subtotal >= FREE_SHIPPING_THRESHOLD) {
+export function remainingForFreeShipping(shippingEligibleProductSubtotal: number): number {
+  if (shippingEligibleProductSubtotal >= FREE_SHIPPING_THRESHOLD) {
     return 0;
   }
-  return FREE_SHIPPING_THRESHOLD - subtotal;
+  return roundCurrency(FREE_SHIPPING_THRESHOLD - shippingEligibleProductSubtotal);
 }
 
+export function freeShippingProgressPercent(shippingEligibleProductSubtotal: number): number {
+  if (FREE_SHIPPING_THRESHOLD <= 0) return 100;
+  const pct = (Math.max(0, shippingEligibleProductSubtotal) / FREE_SHIPPING_THRESHOLD) * 100;
+  return Math.min(100, Math.max(0, pct));
+}
 
+export function isFreeShippingEligible(shippingEligibleProductSubtotal: number): boolean {
+  return shippingEligibleProductSubtotal >= FREE_SHIPPING_THRESHOLD;
+}
 
-
-
-
-
+function roundCurrency(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}

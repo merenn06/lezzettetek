@@ -10,6 +10,7 @@ export const META_EVENT_NAMES = {
   ADD_TO_CART: "AddToCart",
   INITIATE_CHECKOUT: "InitiateCheckout",
   PURCHASE: "Purchase",
+  CONTACT: "Contact",
 } as const;
 
 export type MetaEventName = (typeof META_EVENT_NAMES)[keyof typeof META_EVENT_NAMES];

@@ -5,7 +5,8 @@ export type MetaEventIdPrefix =
   | "viewcontent"
   | "addtocart"
   | "initiatecheckout"
-  | "purchase";
+  | "purchase"
+  | "contact";
 
 const EVENT_PREFIX_MAP: Record<MetaEventName, MetaEventIdPrefix> = {
   [META_EVENT_NAMES.PAGE_VIEW]: "pageview",
@@ -13,6 +14,7 @@ const EVENT_PREFIX_MAP: Record<MetaEventName, MetaEventIdPrefix> = {
   [META_EVENT_NAMES.ADD_TO_CART]: "addtocart",
   [META_EVENT_NAMES.INITIATE_CHECKOUT]: "initiatecheckout",
   [META_EVENT_NAMES.PURCHASE]: "purchase",
+  [META_EVENT_NAMES.CONTACT]: "contact",
 };
 
 /** Builds a deterministic event_id for deduplication between Pixel and CAPI. */

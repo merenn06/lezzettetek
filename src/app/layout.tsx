@@ -6,8 +6,11 @@ import "./globals.css";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { CartProvider } from "@/contexts/CartContext";
+import { SiteChromeProvider } from "@/contexts/SiteChromeContext";
 import { FlyToCartProvider } from "@/contexts/FlyToCartContext";
 import MiniCart from "@/components/MiniCart";
+import CartAddedToast from "@/components/cart/CartAddedToast";
+import MobileShopFloatingButtons from "@/components/mobile/MobileShopFloatingButtons";
 import FlyToCartAnimation from "@/components/FlyToCartAnimation";
 import MetaPixel from "@/components/analytics/MetaPixel";
 import MetaPageViewTracker from "@/components/analytics/MetaPageViewTracker";
@@ -70,20 +73,24 @@ export default function RootLayout({
         </Script>
         <MetaPixel />
         <CartProvider>
-          <FlyToCartProvider>
-            <Suspense fallback={null}>
-              <MetaFbclidCapture />
-            </Suspense>
-            <MetaPageViewTracker />
-            <Header />
-            <main className="flex-1">
-              {children}
-            </main>
-            <Footer />
-            <MiniCart />
-            <FlyToCartAnimation />
-            <MarketingConsentBanner />
-          </FlyToCartProvider>
+          <SiteChromeProvider>
+            <FlyToCartProvider>
+              <Suspense fallback={null}>
+                <MetaFbclidCapture />
+              </Suspense>
+              <MetaPageViewTracker />
+              <Header />
+              <main className="flex-1">
+                {children}
+              </main>
+              <Footer />
+              <MiniCart />
+              <CartAddedToast />
+              <MobileShopFloatingButtons />
+              <FlyToCartAnimation />
+              <MarketingConsentBanner />
+            </FlyToCartProvider>
+          </SiteChromeProvider>
         </CartProvider>
       </body>
     </html>

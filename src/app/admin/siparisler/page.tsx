@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 const PAGE_SIZE = 50;
 
 const ORDER_LIST_COLUMNS =
-  'id, created_at, customer_name, phone, city, district, payment_method, shipping_payment_type, status, total_price';
+  'id, created_at, customer_name, phone, city, district, payment_method, shipping_payment_type, status, total_price, shipping_fee';
 
 type OrdersPageResult = {
   orders: Partial<Order>[];
@@ -175,6 +175,11 @@ export default async function AdminSiparislerPage({ searchParams }: AdminSiparis
                       <th className="text-left py-3 px-4 font-semibold text-gray-700">İl/İlçe</th>
                       <th className="text-left py-3 px-4 font-semibold text-gray-700">Ödeme</th>
                       <th className="text-left py-3 px-4 font-semibold text-gray-700">Durum</th>
+                      <th className="text-left py-3 px-4 font-semibold text-gray-700">
+                        <span title="Müşteriden tahsil edilen kargo; Yurtiçi maliyeti değil">
+                          Müşteri kargo
+                        </span>
+                      </th>
                       <th className="text-left py-3 px-4 font-semibold text-gray-700">Toplam</th>
                       <th className="text-left py-3 px-4 font-semibold text-gray-700">Detay</th>
                     </tr>
@@ -206,6 +211,15 @@ export default async function AdminSiparislerPage({ searchParams }: AdminSiparis
                             >
                               {statusBadge.label}
                             </span>
+                          </td>
+                          <td className="py-3 px-4 text-gray-800 text-sm">
+                            {order.shipping_fee == null ? (
+                              <span className="text-gray-400">—</span>
+                            ) : Number(order.shipping_fee) <= 0 ? (
+                              'Ücretsiz'
+                            ) : (
+                              `${formatPrice(Number(order.shipping_fee))} ₺`
+                            )}
                           </td>
                           <td className="py-3 px-4 font-semibold text-gray-900">
                             {formatPrice(order.total_price)} ₺

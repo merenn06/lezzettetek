@@ -1,8 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabaseClient';
 import { getIyzipayClient, createCheckoutForm, formatIyzicoDate } from '@/lib/iyzico/client';
-import type { IyzicoCheckoutFormRequest } from '@/lib/iyzico/types';
-import { calculateCouponDiscount, roundCurrency } from '@/lib/coupons';
+import type { IyzicoBasketItem, IyzicoCheckoutFormRequest } from '@/lib/iyzico/types';
+import { fetchOnlinePaymentDiscountSettings } from '@/lib/payment/online-discount-settings';
+import { isOnlinePaymentDiscountLocalPreview } from '@/lib/payment/online-discount-preview';
+import {
+  computeIyzicoCheckoutTotals,
+  iyzicoTotalMatchesStoredOrder,
+} from '@/lib/payment/iyzico-order-total';
+import {
+  assertUniqueIyzicoBasketIds,
+  buildIyzicoPhysicalBasketItems,
+  isCustomBoxOrderItem,
+  splitOrderItemsForIyzico,
+} from '@/lib/payment/iyzico-basket';
 
 const sb = supabase!;
 
@@ -11,6 +22,16 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest): Promise<Response> {
   try {
+    if (isOnlinePaymentDiscountLocalPreview()) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: 'Online ödeme indirimi önizleme modunda tahsilat başlatılamaz.',
+        },
+        { status: 403 }
+      );
+    }
+
     console.log('[iyzico-initialize] Payment initialization request received');
     const body = await req.json();
     const orderId = body?.orderId;
@@ -65,21 +86,59 @@ export async function POST(req: NextRequest): Promise<Response> {
 
     console.log('[iyzico-initialize] Order items found:', orderItems.length);
 
-    // Calculate subtotal from order items (don't trust order.total_price which may include shipping)
-    // Use item.price (line_total) if available, otherwise calculate from unit_price * quantity
-    const subtotal = orderItems.reduce((sum, item) => {
-      const lineTotal = Number(item.price || 0) || (Number(item.unit_price || 0) * Number(item.quantity || 0));
-      return sum + lineTotal;
-    }, 0);
-    
-    // Calculate shipping fee on server side
-    const { calculateShipping } = await import('@/lib/shipping');
-    const SHIPPING_FEE = calculateShipping(subtotal);
-    const baseTotal = subtotal + SHIPPING_FEE;
-    const couponResult = calculateCouponDiscount(baseTotal, order.campaign_code);
-    const totalPrice = roundCurrency(couponResult.totalAfterDiscount);
+    const { productSubtotal, boxSubtotal } = splitOrderItemsForIyzico(orderItems);
+    const subtotal = productSubtotal + boxSubtotal;
 
-    console.log('[iyzico-initialize] Price calculation - Subtotal:', subtotal, 'Shipping:', SHIPPING_FEE, 'Discount:', couponResult.discountAmount, 'Total:', totalPrice);
+    const retailProductIds = orderItems
+      .filter((item) => !isCustomBoxOrderItem(item))
+      .map((item) => String(item.product_id || ''))
+      .filter(Boolean);
+    const boxIds = orderItems
+      .filter((item) => isCustomBoxOrderItem(item))
+      .map((item) => String(item.order_custom_box_id || ''))
+      .filter(Boolean);
+
+    const productNameMap = new Map<string, string>();
+    if (retailProductIds.length > 0) {
+      const { data: products } = await sb
+        .from('products')
+        .select('id, name')
+        .in('id', retailProductIds);
+      for (const p of products ?? []) {
+        productNameMap.set(String(p.id), String(p.name));
+      }
+    }
+
+    const boxLabelMap = new Map<string, string>();
+    if (boxIds.length > 0) {
+      const { data: boxes } = await sb
+        .from('order_custom_boxes')
+        .select('id, label')
+        .in('id', boxIds);
+      for (const b of boxes ?? []) {
+        boxLabelMap.set(String(b.id), String(b.label));
+      }
+    }
+    
+    const onlineSettings = await fetchOnlinePaymentDiscountSettings();
+    const totals = computeIyzicoCheckoutTotals({
+      productSubtotal,
+      boxSubtotal,
+      campaignCode: order.campaign_code,
+      order,
+      onlineSettings,
+    });
+    const SHIPPING_FEE = totals.shippingFee;
+    const totalPrice = totals.total;
+
+    if (!iyzicoTotalMatchesStoredOrder(Number(order.total_price), totalPrice)) {
+      console.warn('[iyzico-initialize] Order total mismatch; using recalculated total', {
+        stored: order.total_price,
+        computed: totalPrice,
+      });
+    }
+
+    console.log('[iyzico-initialize] Price calculation - Subtotal:', subtotal, 'Shipping:', SHIPPING_FEE, 'Discount:', totals.discountAmount, 'Total:', totalPrice);
 
     // Build callback URL dynamically from request headers
     // For reverse proxy (prod): use x-forwarded-proto and x-forwarded-host
@@ -157,14 +216,20 @@ export async function POST(req: NextRequest): Promise<Response> {
       zipCode: order.postal_code || '34000',
     };
 
-    const basketItems = orderItems.map((item: any) => ({
-      id: String(item.product_id || item.id || 'item').substring(0, 50),
-      name: item.product_name || 'Ürün',
-      category1: 'Gıda',
-      category2: 'Konserve',
-      itemType: 'PHYSICAL',
-      price: ((Number(item.unit_price || 0)) * (Number(item.quantity || 1))).toFixed(2),
-    }));
+    const basketItems: IyzicoBasketItem[] = buildIyzicoPhysicalBasketItems(
+      orderItems,
+      productNameMap,
+      boxLabelMap
+    );
+    try {
+      assertUniqueIyzicoBasketIds(basketItems);
+    } catch (dupErr) {
+      console.error('[iyzico-initialize] Duplicate basket ids', dupErr);
+      return NextResponse.json(
+        { ok: false, error: 'Ödeme sepeti oluşturulamadı (mükerrer kalem).' },
+        { status: 500 }
+      );
+    }
 
     if (SHIPPING_FEE > 0) {
       basketItems.push({
@@ -176,15 +241,38 @@ export async function POST(req: NextRequest): Promise<Response> {
         price: SHIPPING_FEE.toFixed(2),
       });
     }
-    if (couponResult.discountAmount > 0) {
+    if (totals.discountAmount > 0) {
       basketItems.push({
         id: 'discount',
-        name: `İndirim (${couponResult.discountPercent}%)`,
+        name: `İndirim (${totals.discountPercent}%)`,
         category1: 'İndirim',
         category2: 'Kampanya',
         itemType: 'VIRTUAL',
-        price: (-couponResult.discountAmount).toFixed(2),
+        price: (-totals.discountAmount).toFixed(2),
       });
+    }
+    if (totals.onlinePaymentDiscountAmount > 0) {
+      basketItems.push({
+        id: 'online-payment-discount',
+        name: 'Online ödeme indirimi',
+        category1: 'İndirim',
+        category2: 'Online',
+        itemType: 'VIRTUAL',
+        price: (-totals.onlinePaymentDiscountAmount).toFixed(2),
+      });
+    }
+
+    const basketSum = basketItems.reduce((s, item) => s + Number(item.price), 0);
+    if (Math.abs(basketSum - totalPrice) > 0.02) {
+      console.error('[iyzico-initialize] Basket sum mismatch', {
+        basketSum,
+        totalPrice,
+        basketItems,
+      });
+      return NextResponse.json(
+        { ok: false, error: 'Ödeme tutarı ile sepet kalemleri uyuşmuyor.' },
+        { status: 500 }
+      );
     }
 
     console.log('[iyzico-initialize] Creating iyzico client');

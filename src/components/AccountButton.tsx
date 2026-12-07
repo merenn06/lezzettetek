@@ -136,14 +136,14 @@ function DesktopAccountButton({ isLoggedIn, onOpenLogin, onOpenSignup }: Variant
         <button
           type="button"
           onClick={onOpenLogin}
-          className="px-3 py-2 rounded-lg text-gray-700 hover:text-green-700 transition-colors text-sm font-medium"
+          className="rounded-lg px-3 py-2 text-sm font-medium text-gray-700 transition-colors hover:text-[#35452E]"
         >
           Giriş Yap
         </button>
         <button
           type="button"
           onClick={onOpenSignup}
-          className="px-4 py-2 bg-green-700 text-white rounded-full font-semibold text-sm hover:bg-green-800 transition-colors shadow-sm"
+          className="rounded-full bg-[#35452E] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#2a3724]"
         >
           Kaydol
         </button>
@@ -165,7 +165,7 @@ function DesktopAccountButton({ isLoggedIn, onOpenLogin, onOpenSignup }: Variant
         <button
           type="button"
           onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-          className="flex items-center gap-2 px-3 py-2 rounded-lg text-gray-700 hover:bg-green-50 hover:text-green-700 transition-colors"
+          className="flex items-center gap-2 rounded-lg px-3 py-2 text-gray-700 transition-colors hover:bg-[#35452E]/5 hover:text-[#35452E]"
         >
           <svg
             className="w-5 h-5"
@@ -196,7 +196,7 @@ function DesktopAccountButton({ isLoggedIn, onOpenLogin, onOpenSignup }: Variant
             <Link
               href="/account"
               onClick={() => setIsDropdownOpen(false)}
-              className="block px-4 py-2 text-sm text-gray-700 hover:bg-green-50 hover:text-green-700 transition-colors"
+              className="block px-4 py-2 text-sm text-gray-700 transition-colors hover:bg-[#35452E]/5 hover:text-[#35452E]"
             >
               Hesabım
             </Link>

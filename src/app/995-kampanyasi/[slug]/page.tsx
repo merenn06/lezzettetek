@@ -1,6 +1,9 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { fetchCampaign995PackageBySlug } from '@/lib/campaign995/fetch-packages';
+import {
+  fetchCampaign995PackageBySlug,
+  fetchCampaign995Packages,
+} from '@/lib/campaign995/fetch-packages';
 import { CAMPAIGN_995_PRICE } from '@/lib/campaign995/packages';
 import Campaign995DetailClient from './Campaign995DetailClient';
 
@@ -33,5 +36,8 @@ export default async function Campaign995DetailPage({ params }: PageProps) {
     notFound();
   }
 
-  return <Campaign995DetailClient pkg={pkg} />;
+  const allPackages = await fetchCampaign995Packages();
+  const relatedPackages = allPackages.filter((p) => p.slug !== slug).slice(0, 4);
+
+  return <Campaign995DetailClient pkg={pkg} relatedPackages={relatedPackages} />;
 }

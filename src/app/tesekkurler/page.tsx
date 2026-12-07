@@ -1,15 +1,18 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { supabase } from '@/lib/supabaseClient';
 import MetaPurchaseTracker from '@/components/analytics/MetaPurchaseTracker';
 import GoogleAnalyticsPurchaseTracker from '@/components/analytics/GoogleAnalyticsPurchaseTracker';
+import ThankYouOrderSummary from './ThankYouOrderSummary';
+import { fetchOrderPurchaseAnalyticsLines } from '@/lib/analytics/fetch-order-purchase-lines';
 import {
   parseOrderTotalPrice,
   shouldSendBrowserPurchaseEvent,
 } from '@/lib/analytics/order-purchase-eligibility';
+import { supabase } from '@/lib/supabaseClient';
+import { isIyzicoPaidPriceManualReview } from '@/lib/payment/iyzico-manual-review';
 
 type ThankYouPageProps = {
-  searchParams: Promise<{ orderId?: string }>;
+  searchParams: Promise<{ orderId?: string; payment_review?: string }>;
 };
 
 type OrderPurchaseRow = {
@@ -18,20 +21,7 @@ type OrderPurchaseRow = {
   payment_method: string | null;
   payment_status: string | null;
   status: string | null;
-};
-
-type OrderItemPurchaseRow = {
-  product_id: string;
-  quantity: number;
-  unit_price: number | null;
-  product?: { name?: string | null } | null;
-};
-
-type PurchaseLineItem = {
-  productId: string;
-  productName: string;
-  quantity: number;
-  unitPrice: number;
+  payment_error_message?: string | null;
 };
 
 async function getOrderForPurchase(
@@ -41,7 +31,9 @@ async function getOrderForPurchase(
 
   const { data, error } = await supabase
     .from('orders')
-    .select('id, total_price, payment_method, payment_status, status')
+    .select(
+      'id, total_price, payment_method, payment_status, status, payment_error_message'
+    )
     .eq('id', orderId)
     .single();
 
@@ -52,39 +44,6 @@ async function getOrderForPurchase(
   return data;
 }
 
-async function getOrderItemsForPurchase(
-  orderId: string
-): Promise<PurchaseLineItem[]> {
-  if (!supabase) return [];
-
-  const { data, error } = await supabase
-    .from('order_items')
-    .select(
-      `
-      product_id,
-      quantity,
-      unit_price,
-      product:products (
-        name
-      )
-    `
-    )
-    .eq('order_id', orderId);
-
-  if (error || !data) {
-    return [];
-  }
-
-  return (data as OrderItemPurchaseRow[])
-    .filter((item) => item.product_id && Number(item.quantity) > 0)
-    .map((item) => ({
-      productId: String(item.product_id),
-      productName: item.product?.name?.trim() || String(item.product_id),
-      quantity: Number(item.quantity),
-      unitPrice: Number(item.unit_price ?? 0),
-    }));
-}
-
 export default async function TesekkurlerPage({
   searchParams,
 }: ThankYouPageProps) {
@@ -92,30 +51,36 @@ export default async function TesekkurlerPage({
   const orderId = params?.orderId;
 
   let purchaseTracker: ReactNode = null;
+  let paymentManualReview = false;
+  let orderForDisplay: OrderPurchaseRow | null = null;
 
   if (orderId) {
-    const order = await getOrderForPurchase(orderId);
+    orderForDisplay = await getOrderForPurchase(orderId);
+    paymentManualReview =
+      params?.payment_review === '1' ||
+      isIyzicoPaidPriceManualReview(orderForDisplay);
 
-    if (shouldSendBrowserPurchaseEvent(order)) {
-      const items = await getOrderItemsForPurchase(orderId);
-      const totalPrice = parseOrderTotalPrice(order?.total_price);
+    if (shouldSendBrowserPurchaseEvent(orderForDisplay)) {
+      const analytics = await fetchOrderPurchaseAnalyticsLines(orderId);
+      const totalPrice = parseOrderTotalPrice(orderForDisplay?.total_price);
 
-      if (items.length > 0 && totalPrice > 0) {
+      if (analytics && analytics.metaItems.length > 0 && totalPrice > 0) {
         purchaseTracker = (
           <>
             <MetaPurchaseTracker
               orderId={orderId}
               totalPrice={totalPrice}
-              items={items.map((item) => ({
-                productId: item.productId,
+              items={analytics.metaItems.map((item) => ({
+                productId: item.product_id,
                 quantity: item.quantity,
-                unitPrice: item.unitPrice,
+                unitPrice: Number(item.unit_price ?? 0),
               }))}
             />
             <GoogleAnalyticsPurchaseTracker
               orderId={orderId}
               totalPrice={totalPrice}
-              items={items}
+              items={analytics.ga4Items}
+              financials={analytics.financials}
             />
           </>
         );
@@ -146,12 +111,23 @@ export default async function TesekkurlerPage({
             </div>
 
             <h1 className="text-4xl md:text-5xl font-bold text-gray-900 mb-4">
-              Teşekkürler!
+              {paymentManualReview ? 'Siparişiniz alındı' : 'Teşekkürler!'}
             </h1>
 
-            <p className="text-lg text-gray-600 mb-6">
-              Siparişiniz başarıyla alındı. En kısa sürede sizinle iletişime geçeceğiz.
-            </p>
+            {paymentManualReview ? (
+              <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-5 py-4 text-left text-sm text-amber-950">
+                <p className="font-semibold">Ödeme tutarı doğrulanıyor</p>
+                <p className="mt-2 leading-relaxed">
+                  Bankanızdan ödeme alınmış olabilir; tutarları kontrol ediyoruz.
+                  Ekibimiz kısa süre içinde sizinle iletişime geçecek. Lütfen aynı
+                  sipariş için tekrar ödeme yapmayın.
+                </p>
+              </div>
+            ) : (
+              <p className="text-lg text-gray-600 mb-6">
+                Siparişiniz başarıyla alındı. En kısa sürede sizinle iletişime geçeceğiz.
+              </p>
+            )}
 
             {orderId && (
               <div className="mb-8">
@@ -161,6 +137,8 @@ export default async function TesekkurlerPage({
                 </p>
               </div>
             )}
+
+            {orderId ? <ThankYouOrderSummary orderId={orderId} /> : null}
 
             <div className="flex flex-col sm:flex-row gap-4 justify-center mt-8">
               <Link

@@ -1,4 +1,5 @@
 import type { Product } from '@/types/product';
+import { BASE_SHIPPING_FEE } from '@/lib/shipping';
 import type { ProductReview, ReviewStats } from '@/types/review';
 
 type ProductSchemaProps = {
@@ -44,7 +45,7 @@ export function generateProductSchema({
       '@type': 'OfferShippingDetails',
       shippingRate: {
         '@type': 'MonetaryAmount',
-        value: 150,
+        value: BASE_SHIPPING_FEE,
         currency: 'TRY',
       },
       shippingDestination: {

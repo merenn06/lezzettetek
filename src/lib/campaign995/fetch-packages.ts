@@ -23,6 +23,7 @@ const CAMPAIGN_995_PACKAGE_SELECT = `
     name,
     slug,
     price,
+    compare_at_price,
     stock,
     description,
     image_url,

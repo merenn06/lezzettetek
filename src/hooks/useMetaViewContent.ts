@@ -7,6 +7,7 @@ import {
   type MetaViewContentParams,
   type ViewContentTrackState,
 } from "@/lib/meta/track-view-content";
+import { sendGa4ViewItem, tryGa4 } from "@/lib/analytics/ga4-ecommerce";
 
 /**
  * Gerçek ürün detay sayfası görüntülemesinde tek ViewContent (liste sayfası değil).
@@ -44,6 +45,14 @@ export function useMetaViewContent(params: MetaViewContentParams | null): void {
       price: params.price,
       pathname: params.pathname,
     };
+
+    tryGa4((gtag) => {
+      sendGa4ViewItem(gtag, {
+        itemId: safeParams.productId,
+        itemName: safeParams.productName,
+        price: safeParams.price,
+      });
+    });
 
     return scheduleViewContentUntilReady(safeParams, state, () => {});
   }, [productId, params?.productName, params?.price, params?.pathname, params?.productId]);

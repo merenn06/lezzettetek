@@ -9,11 +9,13 @@ import {
   sendGoogleAdsPurchaseConversion,
   type Ga4PurchaseLineItem,
 } from "@/lib/analytics/ga4-purchase";
+import type { Ga4PurchaseFinancialSnapshot } from "@/lib/analytics/order-purchase-lines";
 
 type GoogleAnalyticsPurchaseTrackerProps = {
   orderId: string;
   totalPrice: number;
   items: Ga4PurchaseLineItem[];
+  financials?: Ga4PurchaseFinancialSnapshot | null;
 };
 
 function getSessionStorageKey(orderId: string): string {
@@ -24,13 +26,19 @@ export default function GoogleAnalyticsPurchaseTracker({
   orderId,
   totalPrice,
   items,
+  financials = null,
 }: GoogleAnalyticsPurchaseTrackerProps) {
   const attemptedRef = useRef(false);
 
   useEffect(() => {
     if (attemptedRef.current) return;
 
-    const payload = buildGa4PurchasePayload(orderId, totalPrice, items);
+    const payload = buildGa4PurchasePayload(
+      orderId,
+      totalPrice,
+      items,
+      financials
+    );
     if (!payload) return;
 
     const storageKey = getSessionStorageKey(orderId);
@@ -64,7 +72,7 @@ export default function GoogleAnalyticsPurchaseTracker({
     } catch {
       // ignore
     }
-  }, [orderId, totalPrice, items]);
+  }, [orderId, totalPrice, items, financials]);
 
   return null;
 }

@@ -1,4 +1,5 @@
 import type { GtagFn } from "@/lib/analytics/gtag";
+import type { Ga4PurchaseFinancialSnapshot } from "@/lib/analytics/order-purchase-lines";
 
 export type Ga4PurchaseLineItem = {
   productId: string;
@@ -11,6 +12,9 @@ export type Ga4PurchasePayload = {
   transaction_id: string;
   value: number;
   currency: "TRY";
+  shipping?: number;
+  tax?: number;
+  coupon?: string;
   items: Array<{
     item_id: string;
     item_name: string;
@@ -22,7 +26,8 @@ export type Ga4PurchasePayload = {
 export function buildGa4PurchasePayload(
   orderId: string,
   totalPrice: number,
-  lineItems: Ga4PurchaseLineItem[]
+  lineItems: Ga4PurchaseLineItem[],
+  financials?: Ga4PurchaseFinancialSnapshot | null
 ): Ga4PurchasePayload | null {
   const transaction_id = orderId.trim();
   if (!transaction_id || totalPrice <= 0) return null;
@@ -38,12 +43,23 @@ export function buildGa4PurchasePayload(
 
   if (items.length === 0) return null;
 
-  return {
+  const shipping = Math.max(0, Number(financials?.shipping ?? 0));
+  const merchandiseValue = Math.max(
+    0,
+    Math.round((totalPrice - shipping) * 100) / 100
+  );
+  if (merchandiseValue <= 0) return null;
+
+  const payload: Ga4PurchasePayload = {
     transaction_id,
-    value: totalPrice,
+    value: merchandiseValue,
     currency: "TRY",
     items,
   };
+  if (shipping > 0) {
+    payload.shipping = shipping;
+  }
+  return payload;
 }
 
 /** GA4 önerilen purchase event'i (Measurement ID layout'ta zaten config edilmiş). */

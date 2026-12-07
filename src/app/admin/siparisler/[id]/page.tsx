@@ -9,6 +9,17 @@ import PrintBarcodeButton from '@/components/admin/PrintBarcodeButton';
 import PrintCollectionLabelButton from '@/components/admin/PrintCollectionLabelButton';
 import CODPaymentTypeEditor from '@/components/admin/CODPaymentTypeEditor';
 import { fetchOrderSeqFromYurtici, queryYurticiShipment } from '@/lib/shipping/yurtici';
+import OrderFinancialBreakdown from '@/components/orders/OrderFinancialBreakdown';
+import {
+  buildOrderFinancialSummaryFromStoredOrder,
+  sumOrderLinesProductSubtotal,
+} from '@/lib/orders/order-financial-summary';
+import AdminOrderFulfillmentList from '@/components/admin/AdminOrderFulfillmentList';
+import { CUSTOM_BOX_PLACEHOLDER_PRODUCT_ID } from '@/lib/custom-box/defaults';
+import {
+  isIyzicoPaidPriceManualReview,
+  parsePaidPriceMismatchDetails,
+} from '@/lib/payment/iyzico-manual-review';
 
 async function getOrder(orderId: string): Promise<Order | null> {
   if (!supabase) {
@@ -33,6 +44,55 @@ async function getOrder(orderId: string): Promise<Order | null> {
   return data;
 }
 
+type OrderCustomBoxDetail = {
+  id: string;
+  label: string;
+  capacity: number;
+  discount_percent: number;
+  discount_amount: number;
+  final_price: number;
+  lines: Array<{
+    display_name: string;
+    gramaj: string | null;
+    quantity: number;
+    unit_jar_price: number;
+  }>;
+};
+
+async function getOrderCustomBoxes(orderId: string): Promise<OrderCustomBoxDetail[]> {
+  if (!supabase) return [];
+
+  const { data: boxes, error } = await supabase
+    .from('order_custom_boxes')
+    .select('id, label, capacity, discount_percent, discount_amount, final_price')
+    .eq('order_id', orderId);
+
+  if (error || !boxes?.length) return [];
+
+  const result: OrderCustomBoxDetail[] = [];
+  for (const box of boxes) {
+    const { data: lines } = await supabase
+      .from('order_custom_box_lines')
+      .select('display_name, gramaj, quantity, unit_jar_price')
+      .eq('order_custom_box_id', box.id);
+  result.push({
+    id: box.id,
+    label: box.label,
+    capacity: box.capacity,
+    discount_percent: Number(box.discount_percent),
+    discount_amount: Number(box.discount_amount),
+    final_price: Number(box.final_price),
+    lines: (lines ?? []).map((l) => ({
+      display_name: String(l.display_name),
+      gramaj: l.gramaj ? String(l.gramaj) : null,
+      quantity: Number(l.quantity),
+      unit_jar_price: Number(l.unit_jar_price),
+    })),
+  });
+  }
+  return result;
+}
+
 async function getOrderItems(orderId: string): Promise<OrderItem[]> {
   if (!supabase) {
     throw new Error('Supabase client başlatılamadı.');
@@ -41,7 +101,7 @@ async function getOrderItems(orderId: string): Promise<OrderItem[]> {
   // Fetch order items
   const { data: itemsData, error: itemsError } = await supabase
     .from('order_items')
-    .select('id, order_id, product_id, quantity, unit_price, price')
+    .select('id, order_id, product_id, quantity, unit_price, price, line_type')
     .eq('order_id', orderId)
     .order('id', { ascending: true });
 
@@ -54,8 +114,13 @@ async function getOrderItems(orderId: string): Promise<OrderItem[]> {
     return [];
   }
 
-  // Get unique product IDs
-  const productIds = [...new Set(itemsData.map((item: any) => item.product_id))];
+  const retailRows = itemsData.filter(
+    (item: { product_id: string; line_type?: string | null }) =>
+      item.line_type !== 'custom_box' &&
+      String(item.product_id) !== CUSTOM_BOX_PLACEHOLDER_PRODUCT_ID
+  );
+
+  const productIds = [...new Set(retailRows.map((item: { product_id: string }) => item.product_id))];
 
   // Fetch product names
   const { data: productsData } = await supabase
@@ -72,7 +137,7 @@ async function getOrderItems(orderId: string): Promise<OrderItem[]> {
   }
 
   // Map the data to match OrderItem type
-  return itemsData.map((item: any) => {
+  return retailRows.map((item: { id: string; order_id: string; product_id: string; quantity: number; unit_price?: number; price?: number }) => {
     const unit = item.unit_price ?? 0;
     const lineTotal = item.price ?? unit * item.quantity;
 
@@ -184,6 +249,7 @@ export default async function AdminSiparisDetayPage({ params }: Props) {
 
   let order: Order | null = null;
   let orderItems: OrderItem[] = [];
+  let customBoxes: OrderCustomBoxDetail[] = [];
   let error: string | null = null;
   let reportDocsSummary:
     | {
@@ -219,6 +285,7 @@ export default async function AdminSiparisDetayPage({ params }: Props) {
     }
 
     orderItems = await getOrderItems(orderId);
+    customBoxes = await getOrderCustomBoxes(orderId);
 
     // For COD orders, fetch compact Report document summaries (no PII) for debug UI
     const isCOD = order.payment_method === 'cod' || order.payment_method === 'kapida';
@@ -297,6 +364,41 @@ export default async function AdminSiparisDetayPage({ params }: Props) {
         </div>
 
         <h1 className="text-4xl font-bold text-gray-900 mb-8">Sipariş Detayı</h1>
+
+        {isIyzicoPaidPriceManualReview(order as Order & { payment_error_message?: string | null }) ? (
+          <div className="mb-6 rounded-xl border-2 border-amber-400 bg-amber-50 p-5">
+            <h2 className="text-lg font-bold text-amber-950">
+              Manuel ödeme incelemesi gerekli
+            </h2>
+            <p className="mt-2 text-sm text-amber-900">
+              iyzico ödeme başarılı bildirdi ancak tahsilat tutarı sipariş hesabıyla
+              uyuşmuyor. Kargo oluşturmayın; ödeme ve sipariş toplamını doğruladıktan sonra
+              durumu güncelleyin.
+            </p>
+            {(() => {
+              const details = parsePaidPriceMismatchDetails(
+                (order as { payment_error_message?: string | null })?.payment_error_message
+              );
+              return (
+                <ul className="mt-3 list-inside list-disc text-sm text-amber-950">
+                  {order!.iyzico_payment_id ? (
+                    <li>
+                      iyzico ödeme ID:{' '}
+                      <span className="font-mono">{order!.iyzico_payment_id}</span>
+                    </li>
+                  ) : null}
+                  {details.paid != null ? (
+                    <li>Banka/iyzico tutarı: {formatPrice(details.paid)} ₺</li>
+                  ) : null}
+                  {details.expected != null ? (
+                    <li>Beklenen tutar: {formatPrice(details.expected)} ₺</li>
+                  ) : null}
+                  <li>Sipariş kayıtlı toplam: {formatPrice(Number(order!.total_price))} ₺</li>
+                </ul>
+              );
+            })()}
+          </div>
+        ) : null}
 
         {/* Order Information */}
         <div className="bg-white rounded-xl shadow-md p-6 mb-6">
@@ -573,17 +675,64 @@ export default async function AdminSiparisDetayPage({ params }: Props) {
             )}
 
             <div className="md:col-span-2 pt-4 border-t border-gray-200">
-              <h3 className="text-sm font-semibold text-gray-500 mb-2">Toplam Tutar</h3>
-              <p className="text-3xl font-bold text-green-700">
-                {formatPrice(order!.total_price)} ₺
-              </p>
+              <h3 className="text-sm font-semibold text-gray-500 mb-3">Ödeme özeti</h3>
+              {(() => {
+                const linesSubtotal = sumOrderLinesProductSubtotal({
+                  orderItems: orderItems.map((i) => ({ line_total: i.line_total })),
+                  customBoxes: customBoxes.map((b) => ({ final_price: b.final_price })),
+                });
+                const summary = buildOrderFinancialSummaryFromStoredOrder(order!, linesSubtotal);
+                return <OrderFinancialBreakdown summary={summary} dense />;
+              })()}
+              {order!.shipping_fee != null && (
+                <p className="mt-3 text-xs text-gray-500">
+                  Müşteri kargo: sipariş anındaki tahsilat snapshot&apos;ıdır; Yurtiçi operasyonel
+                  maliyet veya tahsilat parametreleriyle karıştırılmamalıdır.
+                </p>
+              )}
             </div>
           </div>
         </div>
 
         {/* Order Items */}
         <div className="bg-white rounded-xl shadow-md p-6">
-          <h2 className="text-2xl font-bold text-gray-900 mb-6">Sipariş Ürünleri</h2>
+          {customBoxes.length > 0 && (
+            <div className="mb-8">
+              <h2 className="text-2xl font-bold text-gray-900 mb-4">Özel Lezzet Kutuları</h2>
+              <div className="space-y-4">
+                {customBoxes.map((box) => (
+                  <div key={box.id} className="rounded-lg border border-gray-200 p-4">
+                    <h3 className="font-semibold text-gray-900">
+                      Kendi Kutunu Oluştur – {box.label} — {formatPrice(box.final_price)} ₺
+                    </h3>
+                    <p className="text-sm text-gray-600">
+                      %{box.discount_percent} indirim (−{formatPrice(box.discount_amount)} ₺) ·{' '}
+                      {box.capacity} kavanoz
+                    </p>
+                    <ul className="mt-2 text-sm text-gray-800 list-disc list-inside">
+                      {box.lines.map((line, idx) => (
+                        <li key={idx}>
+                          {line.quantity} × {line.display_name}
+                          {line.gramaj ? ` (${line.gramaj})` : ''} —{' '}
+                          {formatPrice(line.unit_jar_price)} ₺/adet
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <AdminOrderFulfillmentList
+            customBoxes={customBoxes}
+            retailLines={orderItems.map((i) => ({
+              product_name: i.product_name,
+              quantity: i.quantity,
+            }))}
+          />
+
+          <h2 className="text-2xl font-bold text-gray-900 mb-6">Tekil ürünler ve taze enginar</h2>
 
           {orderItems.length === 0 ? (
             <div className="text-center py-8 text-gray-600">
@@ -618,16 +767,6 @@ export default async function AdminSiparisDetayPage({ params }: Props) {
                     </tr>
                   ))}
                 </tbody>
-                <tfoot>
-                  <tr className="border-t-2 border-gray-300">
-                    <td colSpan={3} className="py-3 px-4 text-right font-bold text-gray-900">
-                      Toplam:
-                    </td>
-                    <td className="py-3 px-4 text-right font-bold text-xl text-green-700">
-                      {formatPrice(order!.total_price)} ₺
-                    </td>
-                  </tr>
-                </tfoot>
               </table>
             </div>
           )}

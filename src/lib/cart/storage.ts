@@ -1,11 +1,18 @@
 import type { Product } from '@/types/product';
+import type { StoredCustomBox } from '@/types/custom-box';
 
-export const CART_STORAGE_KEY = 'tek-lezzet-cart-v1';
+export const CART_STORAGE_KEY = 'tek-lezzet-cart-v2';
+const LEGACY_CART_STORAGE_KEY = 'tek-lezzet-cart-v1';
 
 export type StoredCartItem = {
   product: Product;
   quantity: number;
   imageUrl?: string | null;
+};
+
+export type StoredCartPayload = {
+  items: StoredCartItem[];
+  customBoxes: StoredCustomBox[];
 };
 
 function isValidProduct(value: unknown): value is Product {
@@ -40,32 +47,75 @@ function isValidCartItem(value: unknown): value is StoredCartItem {
   return true;
 }
 
-export function loadCartFromStorage(): StoredCartItem[] {
-  if (typeof window === 'undefined') return [];
+function isValidCustomBox(value: unknown): value is StoredCustomBox {
+  if (!value || typeof value !== 'object') return false;
+  const box = value as StoredCustomBox;
+  return (
+    typeof box.id === 'string' &&
+    typeof box.sizeId === 'string' &&
+    typeof box.capacity === 'number' &&
+    typeof box.finalPrice === 'number' &&
+    Array.isArray(box.lines)
+  );
+}
 
+/** @internal — birim testleri için */
+export function parseLegacyCartPayload(raw: string): StoredCartPayload {
   try {
-    const raw = window.localStorage.getItem(CART_STORAGE_KEY);
-    if (!raw) return [];
-
     const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-
-    return parsed.filter(isValidCartItem);
+    if (Array.isArray(parsed)) {
+      return { items: parsed.filter(isValidCartItem), customBoxes: [] };
+    }
+    return { items: [], customBoxes: [] };
   } catch {
-    return [];
+    return { items: [], customBoxes: [] };
   }
 }
 
-export function saveCartToStorage(items: StoredCartItem[]): void {
+export function loadCartFromStorage(): StoredCartPayload {
+  if (typeof window === 'undefined') {
+    return { items: [], customBoxes: [] };
+  }
+
+  try {
+    const raw = window.localStorage.getItem(CART_STORAGE_KEY);
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        const obj = parsed as StoredCartPayload;
+        return {
+          items: Array.isArray(obj.items) ? obj.items.filter(isValidCartItem) : [],
+          customBoxes: Array.isArray(obj.customBoxes)
+            ? obj.customBoxes.filter(isValidCustomBox)
+            : [],
+        };
+      }
+    }
+
+    const legacy = window.localStorage.getItem(LEGACY_CART_STORAGE_KEY);
+    if (legacy) {
+      const migrated = parseLegacyCartPayload(legacy);
+      saveCartToStorage(migrated);
+      window.localStorage.removeItem(LEGACY_CART_STORAGE_KEY);
+      return migrated;
+    }
+
+    return { items: [], customBoxes: [] };
+  } catch {
+    return { items: [], customBoxes: [] };
+  }
+}
+
+export function saveCartToStorage(payload: StoredCartPayload): void {
   if (typeof window === 'undefined') return;
 
   try {
-    if (items.length === 0) {
+    if (payload.items.length === 0 && payload.customBoxes.length === 0) {
       window.localStorage.removeItem(CART_STORAGE_KEY);
       return;
     }
-    window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
+    window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(payload));
   } catch {
-    // quota / private mode — sepet bellekte çalışmaya devam eder
+    // quota / private mode
   }
 }

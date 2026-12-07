@@ -5,7 +5,8 @@ import type { Product } from '@/types/product';
 import { getProductReviews } from '@/lib/reviews/actions';
 import { generateProductSchema } from '@/lib/seo/productSchema';
 import ProductDetailClient from './ProductDetailClient';
-import { RETAIL_SALES_CHANNEL } from '@/lib/products/retail-store';
+import { filterRetailStoreProducts, RETAIL_SALES_CHANNEL } from '@/lib/products/retail-store';
+import { pickCartUpsellProducts } from '@/lib/cart/suggest-upsell-products';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -26,7 +27,7 @@ export default async function ProductDetailPage({
 
   if (!supabase) {
     return (
-      <main className="min-h-screen bg-gradient-to-b from-green-50 to-white py-12">
+      <main className="min-h-screen bg-white py-12">
         <div className="max-w-3xl mx-auto px-4 text-center">
           <p className="text-gray-700 mb-6">Ürün bilgisi alınamadı.</p>
           <Link
@@ -44,7 +45,7 @@ export default async function ProductDetailPage({
   }
 
   // Fetch product (only active products should be visible on website)
-  const { data: product, error } = await supabase
+  const { data: productRow, error } = await supabase
     .from('products')
     .select('*')
     .eq('slug', slug)
@@ -52,9 +53,39 @@ export default async function ProductDetailPage({
     .eq('sales_channel', RETAIL_SALES_CHANNEL)
     .maybeSingle();
 
-  if (error || !product) {
+  if (error || !productRow) {
     notFound();
   }
+
+  let category: Product['category'] = null;
+  if (productRow.category_id) {
+    const { data: categoryRow } = await supabase
+      .from('categories')
+      .select('id, slug, name, sort_order')
+      .eq('id', productRow.category_id)
+      .maybeSingle();
+    if (categoryRow) {
+      category = categoryRow as Product['category'];
+    }
+  }
+
+  const product = { ...productRow, category } as Product;
+
+  const { data: catalogRows } = await supabase
+    .from('products')
+    .select('*')
+    .eq('is_active', true)
+    .eq('sales_channel', RETAIL_SALES_CHANNEL);
+
+  const catalog = filterRetailStoreProducts((catalogRows ?? []) as Product[]);
+  const relatedProducts = pickCartUpsellProducts({
+    catalog,
+    cartProductIds: [product.id],
+    remainingForFreeShipping: 0,
+    freeShippingAlready: true,
+    cartCategoryIds: product.category_id ? [product.category_id] : [],
+    max: 4,
+  });
 
   // Fetch reviews for schema
   const { reviews, stats } = await getProductReviews(product.id, 10);
@@ -75,7 +106,7 @@ export default async function ProductDetailPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
       />
-      <ProductDetailClient product={product as Product} />
+      <ProductDetailClient product={product} relatedProducts={relatedProducts} />
     </>
   );
 }

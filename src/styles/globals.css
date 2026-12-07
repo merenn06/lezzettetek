@@ -3,12 +3,26 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --mini-cart-top: 7.75rem;
+  }
+
+  @media (max-width: 767px) {
+    :root {
+      --mini-cart-top: 9.25rem;
+    }
+  }
+
   body {
     font-family: var(--font-inter), sans-serif;
   }
-  
+
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-inter), sans-serif;
+  }
+
+  .font-serif {
+    font-family: var(--font-playfair), Georgia, serif;
   }
 }
 

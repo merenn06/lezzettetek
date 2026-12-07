@@ -1,6 +1,19 @@
 import { supabase } from '@/lib/supabaseClient';
-import { calculateCodFee, calculateShipping } from '@/lib/shipping';
-import { calculateCouponDiscount, roundCurrency } from '@/lib/coupons';
+import { computeOrderTotals } from '@/lib/shipping/order-totals';
+import {
+  fetchOnlinePaymentDiscountSettings,
+  resolveOnlinePaymentDiscountParams,
+} from '@/lib/payment/online-discount-settings';
+import { CUSTOM_BOX_PLACEHOLDER_PRODUCT_ID } from '@/lib/custom-box/defaults';
+import type { ResolvedCustomBoxForOrder } from '@/lib/custom-box/resolve-order';
+import { commitCustomBoxStockForLines, restoreCustomBoxLineStock } from '@/lib/custom-box/stock';
+import {
+  deductProductStockForOrderItems,
+  restoreProductStockForOrderItems,
+} from '@/lib/orders/product-stock';
+import { isCustomBoxInfrastructureReady } from '@/lib/custom-box/infrastructure';
+import { normalizeCustomerShippingFeeSnapshot } from '@/lib/orders/order-financial-summary';
+import { isOrderShippingFeeColumnReady } from '@/lib/orders/shipping-fee-column';
 
 export type OrderItemInput = {
   product_id: string; // UUID
@@ -45,7 +58,7 @@ export async function resolveOrderItemsFromDatabase(
   }
 
   if (!items || items.length === 0) {
-    throw new Error('Sipariş en az bir ürün içermelidir.');
+    return [];
   }
 
   const quantityByProductId = new Map<string, number>();
@@ -178,20 +191,143 @@ export async function resolveOrderItemsFromDatabase(
   return resolved;
 }
 
+type CommittedBoxRollback = {
+  orderCustomBoxId: string;
+  lines: Array<{ boxProductId: string; quantity: number }>;
+};
+
+async function rollbackCommittedCustomBoxes(committed: CommittedBoxRollback[]): Promise<void> {
+  if (!supabase || committed.length === 0) return;
+
+  for (const entry of [...committed].reverse()) {
+    for (const line of entry.lines) {
+      try {
+        await restoreCustomBoxLineStock(supabase, line.boxProductId, line.quantity);
+      } catch (restoreErr) {
+        console.error('[custom-box] stock rollback failed', restoreErr);
+      }
+    }
+
+    await supabase.from('order_items').delete().eq('order_custom_box_id', entry.orderCustomBoxId);
+    await supabase.from('order_custom_box_lines').delete().eq('order_custom_box_id', entry.orderCustomBoxId);
+    await supabase.from('order_custom_boxes').delete().eq('id', entry.orderCustomBoxId);
+  }
+}
+
+async function persistCustomBoxesForOrder(
+  orderId: string,
+  boxes: ResolvedCustomBoxForOrder[]
+): Promise<void> {
+  if (!supabase || boxes.length === 0) return;
+
+  const committed: CommittedBoxRollback[] = [];
+
+  try {
+    for (const box of boxes) {
+      const { data: boxRow, error: boxError } = await supabase
+        .from('order_custom_boxes')
+        .insert({
+          order_id: orderId,
+          size_id: box.sizeId,
+          capacity: box.capacity,
+          discount_percent: box.discountPercent,
+          subtotal_before_discount: box.subtotalBeforeDiscount,
+          discount_amount: box.discountAmount,
+          final_price: box.finalPrice,
+          label: box.label,
+        })
+        .select('id')
+        .single();
+
+      if (boxError || !boxRow?.id) {
+        throw new Error(`Kutu kaydı oluşturulamadı: ${boxError?.message ?? 'bilinmeyen'}`);
+      }
+
+      const boxId = boxRow.id as string;
+
+      const linePayload = box.resolvedLines.map((line) => ({
+        order_custom_box_id: boxId,
+        custom_box_product_id: line.boxProductId,
+        display_name: line.displayName,
+        gramaj: line.gramaj,
+        image_url: line.imageUrl,
+        unit_jar_price: line.unitJarPrice,
+        quantity: line.quantity,
+        line_total: line.unitJarPrice * line.quantity,
+        source_product_id: line.sourceProductId,
+        retail_unit_price: line.retailUnitPrice,
+      }));
+
+      const { error: linesError } = await supabase.from('order_custom_box_lines').insert(linePayload);
+      if (linesError) {
+        throw new Error(`Kutu içeriği kaydedilemedi: ${linesError.message}`);
+      }
+
+      const { error: itemError } = await supabase.from('order_items').insert({
+        order_id: orderId,
+        product_id: CUSTOM_BOX_PLACEHOLDER_PRODUCT_ID,
+        quantity: 1,
+        unit_price: box.finalPrice,
+        price: box.finalPrice,
+        line_type: 'custom_box',
+        order_custom_box_id: boxId,
+      });
+
+      if (itemError) {
+        throw new Error(`Kutu sipariş satırı kaydedilemedi: ${itemError.message}`);
+      }
+
+      await commitCustomBoxStockForLines(
+        supabase,
+        box.resolvedLines.map((l) => ({
+          boxProductId: l.boxProductId,
+          quantity: l.quantity,
+        }))
+      );
+
+      await supabase
+        .from('order_custom_boxes')
+        .update({ stock_committed: true })
+        .eq('id', boxId);
+
+      committed.push({
+        orderCustomBoxId: boxId,
+        lines: box.resolvedLines.map((l) => ({
+          boxProductId: l.boxProductId,
+          quantity: l.quantity,
+        })),
+      });
+    }
+  } catch (err) {
+    await rollbackCommittedCustomBoxes(committed);
+    throw err;
+  }
+}
+
 export async function createOrderWithItems(
   orderData: CreateOrderInput,
   items: OrderItemInput[],
+  customBoxes: ResolvedCustomBoxForOrder[] = [],
 ): Promise<{ orderId: string }> {
   if (!supabase) {
     throw new Error('Supabase client başlatılamadı. Env değişkenlerini kontrol et.');
   }
 
-  if (!items || items.length === 0) {
-    throw new Error('Sipariş en az bir ürün içermelidir.');
+  if ((!items || items.length === 0) && customBoxes.length === 0) {
+    throw new Error('Sipariş en az bir ürün veya kutu içermelidir.');
+  }
+
+  if (customBoxes.length > 0) {
+    const ready = await isCustomBoxInfrastructureReady(supabase);
+    if (!ready) {
+      throw new Error(
+        'Kutu sistemi için veritabanı migration\'ları uygulanmamış. Sipariş alınamıyor.'
+      );
+    }
   }
 
   // Calculate line totals and subtotal
-  const orderItems = items.map((item) => {
+  const orderItems = (items ?? []).map((item) => {
     const lineTotal = item.unit_price * item.quantity;
     return {
       ...item,
@@ -199,20 +335,26 @@ export async function createOrderWithItems(
     };
   });
 
-  const subtotal = orderItems.reduce((sum, item) => sum + item.lineTotal, 0);
-  
-  // Calculate shipping fee on server side (don't trust frontend)
-  const shippingFee = calculateShipping(subtotal);
-  
+  const productSubtotal = orderItems.reduce((sum, item) => sum + item.lineTotal, 0);
+  const customBoxSubtotal = customBoxes.reduce((sum, box) => sum + box.finalPrice, 0);
+  const subtotal = productSubtotal + customBoxSubtotal;
+
   const isCOD = orderData.payment_method === 'kapida' || orderData.payment_method === 'cod';
-  const codFee = calculateCodFee(isCOD);
+  const onlineSettings = await fetchOnlinePaymentDiscountSettings();
+  const onlineDiscount = resolveOnlinePaymentDiscountParams(
+    orderData.payment_method,
+    onlineSettings
+  );
+  const totals = computeOrderTotals({
+    productSubtotal: subtotal,
+    couponCode: orderData.campaign_code,
+    isCod: isCOD,
+    paymentMethod: orderData.payment_method,
+    onlinePaymentDiscount: onlineDiscount,
+  });
 
-  const baseTotal = subtotal + shippingFee;
-  const couponResult = calculateCouponDiscount(baseTotal, orderData.campaign_code);
-  const discountAmount = couponResult.discountAmount;
-
-  // Total price includes shipping, minus discount, plus COD fee (if applicable)
-  const total_price = roundCurrency(couponResult.totalAfterDiscount + codFee);
+  const discountAmount = totals.discountAmount;
+  const total_price = totals.total;
 
   // Insert order - write email to both email and customer_email for backward compatibility
   const customerEmail = orderData.email || null;
@@ -244,29 +386,39 @@ export async function createOrderWithItems(
     computed_shippingPaymentType: shippingPaymentType,
   });
   
+  const shippingFeeColumnReady = await isOrderShippingFeeColumnReady(supabase);
+  const orderInsertRow: Record<string, unknown> = {
+    customer_name: orderData.customer_name,
+    phone: orderData.phone,
+    email: customerEmail,
+    customer_email: customerEmail,
+    address: orderData.address,
+    city: orderData.city,
+    district: orderData.district,
+    note: orderData.note || null,
+    payment_method: orderData.payment_method,
+    status: orderStatus,
+    payment_status: paymentStatus,
+    shipping_payment_type: shippingPaymentType,
+    total_price: total_price,
+    campaign_code: totals.normalizedCoupon,
+    discount_amount: discountAmount,
+    online_payment_discount_amount: totals.onlinePaymentDiscountAmount,
+    online_payment_discount_percent:
+      totals.onlinePaymentDiscountPercent > 0 ? totals.onlinePaymentDiscountPercent : null,
+    invoice_type: orderData.invoice_type || 'individual',
+    invoice_company_name: orderData.invoice_company_name || null,
+    invoice_tax_number: orderData.invoice_tax_number || null,
+    invoice_tax_office: orderData.invoice_tax_office || null,
+  };
+
+  if (shippingFeeColumnReady) {
+    orderInsertRow.shipping_fee = normalizeCustomerShippingFeeSnapshot(totals.shippingFee);
+  }
+
   const { data: order, error: orderError } = await supabase
     .from('orders')
-    .insert({
-      customer_name: orderData.customer_name,
-      phone: orderData.phone,
-      email: customerEmail,
-      customer_email: customerEmail, // Also write to customer_email for consistency
-      address: orderData.address,
-      city: orderData.city,
-      district: orderData.district,
-      note: orderData.note || null,
-      payment_method: orderData.payment_method,
-      status: orderStatus, // Order status (yeni, pending_payment, etc.)
-      payment_status: paymentStatus, // Payment status (awaiting_payment, paid, etc.)
-      shipping_payment_type: shippingPaymentType, // COD tahsilat tipi (kontrat gereği her zaman "card")
-      total_price: total_price,
-      campaign_code: couponResult.normalizedCoupon,
-      discount_amount: discountAmount,
-      invoice_type: orderData.invoice_type || 'individual',
-      invoice_company_name: orderData.invoice_company_name || null,
-      invoice_tax_number: orderData.invoice_tax_number || null,
-      invoice_tax_office: orderData.invoice_tax_office || null,
-    })
+    .insert(orderInsertRow)
     .select('id')
     .single();
 
@@ -291,25 +443,44 @@ export async function createOrderWithItems(
     price: item.lineTotal, // lineTotal is stored in price column
   }));
 
-  const { error: itemsError } = await supabase
-    .from('order_items')
-    .insert(orderItemsPayload);
+  let itemsError: { message: string } | null = null;
+  if (orderItemsPayload.length > 0) {
+    const insertResult = await supabase.from('order_items').insert(orderItemsPayload);
+    itemsError = insertResult.error;
+  }
 
   if (itemsError) {
     console.error('Supabase order_items insert error:', itemsError);
-    // Best-effort cleanup: try to delete the order
     try {
-      const { error: cleanupError } = await supabase
-        .from('orders')
-        .delete()
-        .eq('id', orderId);
-      if (cleanupError) {
-        console.error('Order cleanup error:', cleanupError);
-      }
+      await supabase.from('orders').delete().eq('id', orderId);
     } catch (cleanupErr) {
       console.error('Unexpected error during order cleanup:', cleanupErr);
     }
     throw new Error(`Sipariş ürünleri kaydedilirken hata oluştu: ${itemsError.message}`);
+  }
+
+  try {
+    if (orderItems.length > 0) {
+      await deductProductStockForOrderItems(supabase, orderItems);
+    }
+    await persistCustomBoxesForOrder(orderId, customBoxes);
+  } catch (persistError) {
+    console.error('Order stock/box persist error:', persistError);
+    try {
+      if (orderItems.length > 0) {
+        await restoreProductStockForOrderItems(
+          supabase,
+          orderItems.map((i) => ({ product_id: i.product_id, quantity: i.quantity }))
+        );
+      }
+      await supabase.from('order_items').delete().eq('order_id', orderId);
+      await supabase.from('orders').delete().eq('id', orderId);
+    } catch (cleanupErr) {
+      console.error('Order rollback after persist failure:', cleanupErr);
+    }
+    throw persistError instanceof Error
+      ? persistError
+      : new Error('Sipariş stok veya kutu kaydı sırasında hata oluştu.');
   }
 
   return { orderId };

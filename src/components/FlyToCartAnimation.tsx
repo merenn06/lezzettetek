@@ -12,7 +12,13 @@ export default function FlyToCartAnimation() {
   // Get cart icon position
   useEffect(() => {
     const updateEndPosition = () => {
-      const cartButton = document.getElementById('cart-icon');
+      const triggers = Array.from(
+        document.querySelectorAll<HTMLElement>('[data-cart-trigger]')
+      );
+      const cartButton = triggers.find((el) => {
+        const rect = el.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0;
+      });
       if (cartButton) {
         const rect = cartButton.getBoundingClientRect();
         setEndPosition({
