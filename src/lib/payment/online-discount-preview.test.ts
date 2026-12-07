@@ -9,7 +9,7 @@ import {
 import {
   resolveOnlinePaymentDiscountPercent,
   type OnlinePaymentDiscountSettings,
-} from './online-discount-settings';
+} from './online-discount-math';
 
 const ENV_KEY = 'NEXT_PUBLIC_ONLINE_PAYMENT_DISCOUNT_PREVIEW';
 

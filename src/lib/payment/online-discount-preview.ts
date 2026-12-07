@@ -1,4 +1,4 @@
-import type { OnlinePaymentDiscountSettings } from '@/lib/payment/online-discount-settings';
+import type { OnlinePaymentDiscountSettings } from '@/lib/payment/online-discount-math';
 import { formatOnlinePaymentAdvantageLine } from '@/lib/payment/online-discount-marketing';
 
 /** Yerel önizleme — üretimde asla aktif olmaz. Gerçek indirimli sipariş/ödeme yok. */

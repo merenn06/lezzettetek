@@ -14,10 +14,11 @@ import { saveOrderAttributionWithTimeout } from "@/lib/meta/order-attribution-db
 import { sendOrderPurchaseCapi } from "@/lib/meta/send-order-purchase-capi";
 import { supabase } from "@/lib/supabaseClient";
 import { computeOrderTotals } from "@/lib/shipping/order-totals";
+import { resolveOnlinePaymentDiscountParams } from "@/lib/payment/online-discount-math";
+import { fetchOnlinePaymentDiscountSettings } from "@/lib/payment/online-discount-settings.server";
 import {
-  fetchOnlinePaymentDiscountSettings,
-  resolveOnlinePaymentDiscountParams,
-} from "@/lib/payment/online-discount-settings";
+  createOrderPaymentAccessToken,
+} from "@/lib/payment/order-payment-access";
 import { resolveCustomBoxesFromPayload } from "@/lib/custom-box/resolve-order";
 import type { CustomBoxOrderPayload } from "@/types/custom-box";
 import { isCustomBoxLocalPreview } from "@/lib/custom-box/preview";
@@ -282,7 +283,11 @@ export async function POST(req: Request) {
       campaign_code: previewTotals.normalizedCoupon,
     };
 
-    const { orderId } = await createOrderWithItems(orderData, mappedItems, resolvedBoxes);
+    const { orderId, createdAt } = await createOrderWithItems(
+      orderData,
+      mappedItems,
+      resolvedBoxes
+    );
 
     const clientEventSourceUrl =
       body && typeof body === "object" && typeof (body as CheckoutRequestBody).meta_event_source_url === "string"
@@ -346,14 +351,19 @@ export async function POST(req: Request) {
       console.error("[order-confirmation-mail] failed:", mailErr);
     }
 
-    return NextResponse.json(
-      {
-        success: true,
+    const responseBody: Record<string, unknown> = {
+      success: true,
+      orderId,
+      message: "Siparişiniz başarıyla oluşturuldu.",
+    };
+    if (payment_method === "iyzico") {
+      responseBody.paymentAccessToken = createOrderPaymentAccessToken(
         orderId,
-        message: "Siparişiniz başarıyla oluşturuldu.",
-      },
-      { status: 201 }
-    );
+        createdAt
+      );
+    }
+
+    return NextResponse.json(responseBody, { status: 201 });
   } catch (error: unknown) {
     if (error instanceof TurnstileVerificationError) {
       return NextResponse.json(

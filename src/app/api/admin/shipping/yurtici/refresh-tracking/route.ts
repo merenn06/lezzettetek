@@ -2,6 +2,7 @@ export const runtime = "nodejs";
 
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { requireAdminApi } from "@/lib/auth/require-admin";
 import { fetchOrderSeqFromYurtici, refreshYurticiCodStatus } from "@/lib/shipping/yurtici";
 
 type RequestBody = {
@@ -14,6 +15,9 @@ type RequestBody = {
  */
 export async function POST(req: Request) {
   try {
+    const forbidden = await requireAdminApi();
+    if (forbidden) return forbidden;
+
     const body = (await req.json()) as RequestBody;
     const orderId = body.orderId;
 

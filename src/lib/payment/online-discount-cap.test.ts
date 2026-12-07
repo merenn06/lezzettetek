@@ -5,7 +5,7 @@ import {
   calculateOnlinePaymentDiscountAmount,
   DEFAULT_ONLINE_PAYMENT_DISCOUNT,
   resolveOnlinePaymentDiscountPercent,
-} from './online-discount-settings';
+} from './online-discount-math';
 
 const DISCOUNT = {
   percent: 3,

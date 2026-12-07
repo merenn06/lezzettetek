@@ -8,7 +8,7 @@ import {
 } from '@/lib/custom-box/catalog-pricing';
 import { calculateCustomBoxPricing, countSelectedJars } from '@/lib/custom-box/pricing';
 import { formatTurkishLira } from '@/lib/format/currency';
-import { calculateOnlinePaymentDiscountAmount } from '@/lib/payment/online-discount-settings';
+import { calculateOnlinePaymentDiscountAmount } from '@/lib/payment/online-discount-math';
 import { useOnlinePaymentDiscountConfig } from '@/components/payment/OnlinePaymentDiscountNotice';
 import type { CustomBoxCatalogProduct, CustomBoxSizeConfig } from '@/types/custom-box';
 import JarSilhouetteIcon from './JarSilhouetteIcon';

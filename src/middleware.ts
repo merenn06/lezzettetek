@@ -1,43 +1,50 @@
-import { NextResponse } from "next/server";
-import type { NextRequest } from "next/server";
+import { NextResponse } from 'next/server';
+import type { NextRequest } from 'next/server';
+import { evaluateAdminAccess } from '@/lib/auth/admin-access';
+import {
+  createSupabaseMiddlewareClient,
+  getPublicOrigin,
+} from '@/lib/supabase/middleware';
 
-export function middleware(request: NextRequest) {
+export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  console.log("[middleware] Request to:", pathname);
-
-  // Allow access to /admin/login
-  if (pathname === "/admin/login") {
-    console.log("[middleware] Allowing /admin/login");
+  if (pathname === '/admin/login') {
     return NextResponse.next();
   }
 
-  // Protect /admin and /admin/* routes
-  if (pathname.startsWith("/admin")) {
-    const adminSession = request.cookies.get("admin_session");
-    console.log("[middleware] Checking admin session cookie:", adminSession ? "exists" : "missing");
-
-    // If no admin_session cookie, redirect to login
-    if (!adminSession) {
-      console.log("[middleware] No session, redirecting to login");
-      const loginUrl = new URL("/admin/login", request.url);
-      // Preserve the original URL as a query parameter for redirect after login
-      loginUrl.searchParams.set("redirect", pathname);
-      return NextResponse.redirect(loginUrl);
-    }
-
-    // Session exists, allow access
-    console.log("[middleware] Session exists, allowing access");
+  if (!pathname.startsWith('/admin')) {
     return NextResponse.next();
   }
 
-  // Allow all other routes
-  return NextResponse.next();
+  let response = NextResponse.next({ request });
+  const supabase = createSupabaseMiddlewareClient(request, response);
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const origin = getPublicOrigin(request);
+  const loginUrl = new URL('/admin/login', origin);
+  loginUrl.searchParams.set('redirect', pathname);
+
+  if (!user) {
+    return NextResponse.redirect(loginUrl);
+  }
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('role')
+    .eq('id', user.id)
+    .maybeSingle();
+
+  if (!evaluateAdminAccess(profile?.role)) {
+    return NextResponse.redirect(loginUrl);
+  }
+
+  return response;
 }
 
 export const config = {
-  matcher: [
-    "/admin/:path*",
-  ],
+  matcher: ['/admin', '/admin/:path*'],
 };
-

@@ -1,9 +1,7 @@
 import { supabase } from '@/lib/supabaseClient';
 import { computeOrderTotals } from '@/lib/shipping/order-totals';
-import {
-  fetchOnlinePaymentDiscountSettings,
-  resolveOnlinePaymentDiscountParams,
-} from '@/lib/payment/online-discount-settings';
+import { resolveOnlinePaymentDiscountParams } from '@/lib/payment/online-discount-math';
+import { fetchOnlinePaymentDiscountSettings } from '@/lib/payment/online-discount-settings.server';
 import { CUSTOM_BOX_PLACEHOLDER_PRODUCT_ID } from '@/lib/custom-box/defaults';
 import type { ResolvedCustomBoxForOrder } from '@/lib/custom-box/resolve-order';
 import { commitCustomBoxStockForLines, restoreCustomBoxLineStock } from '@/lib/custom-box/stock';
@@ -308,7 +306,7 @@ export async function createOrderWithItems(
   orderData: CreateOrderInput,
   items: OrderItemInput[],
   customBoxes: ResolvedCustomBoxForOrder[] = [],
-): Promise<{ orderId: string }> {
+): Promise<{ orderId: string; createdAt: string }> {
   if (!supabase) {
     throw new Error('Supabase client başlatılamadı. Env değişkenlerini kontrol et.');
   }
@@ -419,7 +417,7 @@ export async function createOrderWithItems(
   const { data: order, error: orderError } = await supabase
     .from('orders')
     .insert(orderInsertRow)
-    .select('id')
+    .select('id, created_at')
     .single();
 
   if (orderError) {
@@ -483,7 +481,12 @@ export async function createOrderWithItems(
       : new Error('Sipariş stok veya kutu kaydı sırasında hata oluştu.');
   }
 
-  return { orderId };
+  const createdAt =
+    order && typeof (order as { created_at?: string }).created_at === 'string'
+      ? (order as { created_at: string }).created_at
+      : new Date().toISOString();
+
+  return { orderId, createdAt };
 }
 
 

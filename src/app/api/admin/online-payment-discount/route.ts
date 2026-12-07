@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { requireAdminApi } from '@/lib/auth/require-admin';
 import {
   clearOnlinePaymentDiscountSettingsCache,
   DEFAULT_ONLINE_PAYMENT_DISCOUNT,
@@ -12,37 +12,18 @@ const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const sb =
   supabaseUrl && supabaseServiceKey ? createClient(supabaseUrl, supabaseServiceKey) : null;
 
-const ALLOWED_ROLES = new Set(['admin', 'staff']);
-
-async function requireAdminSession(): Promise<boolean> {
-  const auth = await createSupabaseServerClient();
-  const {
-    data: { session },
-  } = await auth.auth.getSession();
-  if (!session) return false;
-  const { data: profile } = await auth
-    .from('profiles')
-    .select('role')
-    .eq('id', session.user.id)
-    .maybeSingle();
-  const role = profile?.role ? String(profile.role).trim().toLowerCase() : '';
-  return ALLOWED_ROLES.has(role);
-}
-
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
-  if (!(await requireAdminSession())) {
-    return NextResponse.json({ success: false, error: 'Yetkisiz' }, { status: 403 });
-  }
+  const forbidden = await requireAdminApi();
+  if (forbidden) return forbidden;
   const settings = await fetchOnlinePaymentDiscountSettings();
   return NextResponse.json({ success: true, settings });
 }
 
 export async function PUT(req: Request) {
-  if (!(await requireAdminSession())) {
-    return NextResponse.json({ success: false, error: 'Yetkisiz' }, { status: 403 });
-  }
+  const forbidden = await requireAdminApi();
+  if (forbidden) return forbidden;
   if (!sb) {
     return NextResponse.json(
       { success: false, error: 'Supabase veya migration eksik.' },

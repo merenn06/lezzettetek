@@ -1,6 +1,8 @@
 // src/app/api/products/route.ts
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { requireAdminApi } from "@/lib/auth/require-admin";
+import { getSupabaseServiceRoleClient } from "@/lib/supabase/service-role-client";
 import { RETAIL_SALES_CHANNEL } from "@/lib/products/retail-store";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -80,7 +82,13 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    if (!supabase) {
+    const forbidden = await requireAdminApi();
+    if (forbidden) return forbidden;
+
+    const serviceSupabase = getSupabaseServiceRoleClient();
+    const writeClient = serviceSupabase ?? supabase;
+
+    if (!writeClient) {
       return NextResponse.json(
         { success: false, error: "Supabase client başlatılamadı. Env değişkenlerini kontrol et." },
         { status: 500 }
@@ -112,7 +120,7 @@ export async function POST(request: Request) {
     }
 
     // Check if slug already exists
-    const { data: existingProduct } = await supabase
+    const { data: existingProduct } = await writeClient
       .from("products")
       .select("id")
       .eq("slug", slug)
@@ -125,7 +133,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const { data, error } = await supabase
+    const { data, error } = await writeClient
       .from("products")
       .insert({
         name,

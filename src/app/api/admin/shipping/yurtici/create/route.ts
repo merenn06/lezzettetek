@@ -2,6 +2,7 @@ export const runtime = "nodejs";
 
 import { NextResponse } from "next/server";
 import { createYurticiShipmentForOrder } from "@/lib/shipping/yurtici";
+import { requireAdminApi } from "@/lib/auth/require-admin";
 
 type RequestBody = {
   orderId?: string;
@@ -13,8 +14,8 @@ type RequestBody = {
  */
 export async function POST(req: Request) {
   try {
-    // TODO: Add admin session check here
-    // For now, we trust that only admins can access /admin routes
+    const forbidden = await requireAdminApi();
+    if (forbidden) return forbidden;
 
     const body = (await req.json()) as RequestBody;
     const orderId = body.orderId;

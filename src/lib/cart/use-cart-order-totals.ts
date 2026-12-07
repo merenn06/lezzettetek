@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
-import type { OnlinePaymentDiscountParams } from '@/lib/payment/online-discount-settings';
+import type { OnlinePaymentDiscountParams } from '@/lib/payment/online-discount-math';
 import {
   computeOrderTotals,
   estimateOnlinePaymentSavings,

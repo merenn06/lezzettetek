@@ -3,6 +3,7 @@
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 import type { ProductReview, ReviewStats } from '@/types/review';
+import { fetchReviewerDisplayNamesForProduct } from '@/lib/reviews/fetch-reviewer-display-names.server';
 
 export async function getProductReviews(productId: string, limit: number = 10) {
   const supabase = await createSupabaseServerClient();
@@ -36,25 +37,8 @@ export async function getProductReviews(productId: string, limit: number = 10) {
     };
   }
 
-  // Fetch profiles for reviewer names
-  const userIds = [...new Set((data || []).map((r: any) => r.user_id))];
-  const profilesMap = new Map<string, string>();
-  
-  if (userIds.length > 0) {
-    // Use public client for profiles (read-only, no auth needed for public profiles)
-    const { data: profilesData } = await supabase
-      .from('profiles')
-      .select('id, full_name')
-      .in('id', userIds);
-    
-    if (profilesData) {
-      profilesData.forEach((profile: any) => {
-        if (profile.full_name) {
-          profilesMap.set(profile.id, profile.full_name);
-        }
-      });
-    }
-  }
+  const userIds = [...new Set((data || []).map((r: { user_id: string }) => r.user_id))];
+  const profilesMap = await fetchReviewerDisplayNamesForProduct(productId, userIds);
 
   // Format reviews with reviewer name
   const reviews: ProductReview[] = (data || []).map((review: any) => {

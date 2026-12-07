@@ -4,7 +4,7 @@ import {
   calculateOnlinePaymentDiscountAmount,
   DEFAULT_ONLINE_PAYMENT_DISCOUNT,
   type OnlinePaymentDiscountParams,
-} from '@/lib/payment/online-discount-settings';
+} from '@/lib/payment/online-discount-math';
 
 export type PaymentMethodForTotals = 'iyzico' | 'havale' | 'kapida' | 'cod' | null;
 

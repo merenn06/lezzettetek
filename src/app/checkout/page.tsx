@@ -489,6 +489,14 @@ export default function CheckoutPage() {
         }
 
         const orderId = orderResult.orderId;
+        const paymentAccessToken =
+          typeof orderResult.paymentAccessToken === 'string'
+            ? orderResult.paymentAccessToken
+            : null;
+
+        if (!paymentAccessToken) {
+          throw new Error('Ödeme yetkisi oluşturulamadı. Lütfen tekrar deneyin.');
+        }
 
         // Initialize iyzico payment
         const iyzicoResponse = await fetch('/api/payment/iyzico/initialize', {
@@ -496,7 +504,7 @@ export default function CheckoutPage() {
           headers: {
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({ orderId }),
+          body: JSON.stringify({ orderId, paymentAccessToken }),
         });
 
         const iyzicoResult = await iyzicoResponse.json();

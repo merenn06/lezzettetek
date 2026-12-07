@@ -437,9 +437,6 @@ export default function CustomBoxBuilderClient({ editBoxId = null }: CustomBoxBu
         <p className="mt-3 text-sm text-[#242424]/80">
           Bu özellik şu anda hazırlanıyor. Çok yakında aktif olacak.
         </p>
-        <p className="mt-2 text-xs text-[#242424]/60">
-          Yerel önizleme: <code className="text-[11px]">NEXT_PUBLIC_CUSTOM_BOX_LOCAL_PREVIEW=1</code>
-        </p>
         <Link
           href="/urunlerimiz"
           className="mt-6 inline-block rounded-lg bg-[#35452E] px-5 py-2.5 text-sm font-semibold text-white"

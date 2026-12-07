@@ -1,13 +1,12 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { sanitizeAdminRedirectPath } from "@/lib/auth/admin-redirect";
 
 const supabase = createSupabaseBrowserClient();
 
 export default function AdminLoginPage() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -29,31 +28,35 @@ export default function AdminLoginPage() {
       return;
     }
 
-    // Set admin_session cookie via API
     try {
-      const accessToken = signInData?.session?.access_token || "";
+      const session = signInData?.session;
+      const accessToken = session?.access_token || "";
+      const refreshToken = session?.refresh_token || "";
+
       const response = await fetch("/api/admin/login", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
         },
+        body: JSON.stringify({ refresh_token: refreshToken }),
+        credentials: "include",
       });
 
       const data = await response.json();
 
       if (!data.success) {
+        await supabase.auth.signOut();
         setError(data.error || "Oturum oluşturulamadı.");
         setLoading(false);
         return;
       }
 
-      // Get redirect URL from query params or default to /admin
       const urlParams = new URLSearchParams(window.location.search);
-      const redirectPath = urlParams.get("redirect") || "/admin";
-      
-      router.push(redirectPath);
-    } catch (err: any) {
+      const redirectPath = sanitizeAdminRedirectPath(urlParams.get("redirect"));
+
+      window.location.assign(redirectPath);
+    } catch {
       setError("Oturum oluşturulurken hata oluştu.");
       setLoading(false);
     }

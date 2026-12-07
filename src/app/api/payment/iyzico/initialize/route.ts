@@ -2,7 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabaseClient';
 import { getIyzipayClient, createCheckoutForm, formatIyzicoDate } from '@/lib/iyzico/client';
 import type { IyzicoBasketItem, IyzicoCheckoutFormRequest } from '@/lib/iyzico/types';
-import { fetchOnlinePaymentDiscountSettings } from '@/lib/payment/online-discount-settings';
+import { fetchOnlinePaymentDiscountSettings } from '@/lib/payment/online-discount-settings.server';
+import { authorizeIyzicoPaymentInitialize } from '@/lib/payment/order-payment-access';
+import { getAuthenticatedAdmin } from '@/lib/auth/require-admin';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { isOnlinePaymentDiscountLocalPreview } from '@/lib/payment/online-discount-preview';
 import {
   computeIyzicoCheckoutTotals,
@@ -35,6 +38,12 @@ export async function POST(req: NextRequest): Promise<Response> {
     console.log('[iyzico-initialize] Payment initialization request received');
     const body = await req.json();
     const orderId = body?.orderId;
+    const paymentAccessToken =
+      typeof body?.paymentAccessToken === 'string'
+        ? body.paymentAccessToken
+        : typeof body?.payment_access_token === 'string'
+          ? body.payment_access_token
+          : null;
 
     if (!orderId || typeof orderId !== 'string') {
       console.error('[iyzico-initialize] Invalid orderId:', orderId);
@@ -70,6 +79,35 @@ export async function POST(req: NextRequest): Promise<Response> {
     }
 
     console.log('[iyzico-initialize] Order found:', order.id, 'Total price:', order.total_price);
+
+    const [admin, supabaseAuth] = await Promise.all([
+      getAuthenticatedAdmin(),
+      createSupabaseServerClient(),
+    ]);
+    const {
+      data: { user },
+    } = await supabaseAuth.auth.getUser();
+
+    const paymentAuth = authorizeIyzicoPaymentInitialize({
+      order: {
+        id: String(order.id),
+        created_at: String(order.created_at),
+        payment_method: order.payment_method,
+        status: order.status,
+        email: order.email,
+        customer_email: order.customer_email,
+      },
+      paymentAccessToken,
+      admin,
+      userEmail: user?.email ?? null,
+    });
+
+    if (!paymentAuth.allowed) {
+      return NextResponse.json(
+        { ok: false, error: paymentAuth.error },
+        { status: paymentAuth.httpStatus }
+      );
+    }
 
     const { data: orderItems, error: itemsError } = await sb
       .from('order_items')

@@ -1,11 +1,15 @@
 import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabaseClient';
+import { requireAdminApi } from '@/lib/auth/require-admin';
 
 export async function PATCH(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const forbidden = await requireAdminApi();
+    if (forbidden) return forbidden;
+
     if (!supabase) {
       return NextResponse.json(
         { success: false, error: 'Supabase client başlatılamadı. Env değişkenlerini kontrol et.' },

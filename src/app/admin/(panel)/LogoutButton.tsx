@@ -9,8 +9,7 @@ export default function LogoutButton() {
 
   const handleLogout = async () => {
     try {
-      // Call logout API to delete admin_session cookie
-      await fetch("/api/admin/logout", { method: "POST" });
+      await fetch("/api/admin/logout", { method: "POST", credentials: "include" });
       
       // Sign out from Supabase
       await supabase.auth.signOut();

@@ -1,7 +1,8 @@
 export const runtime = "nodejs";
 
 import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import { requireAdminApi } from "@/lib/auth/require-admin";
+import { getSupabaseServiceRoleClient } from "@/lib/supabase/service-role-client";
 import * as soap from "soap";
 import { createHash } from "crypto";
 import bwipjs from "bwip-js";
@@ -10,12 +11,7 @@ import fontkit from "@pdf-lib/fontkit";
 import fs from "node:fs/promises";
 import path from "node:path";
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-const supabase = supabaseUrl && supabaseServiceKey
-  ? createClient(supabaseUrl, supabaseServiceKey)
-  : null;
+const supabase = getSupabaseServiceRoleClient();
 
 /**
  * Fetches collection label (tahsilat etiketi) from Yurtiçi using documentId
@@ -154,6 +150,9 @@ async function fetchCollectionLabelFromYurtici(
 
 export async function GET(req: Request) {
   try {
+    const forbidden = await requireAdminApi();
+    if (forbidden) return forbidden;
+
     const { searchParams } = new URL(req.url);
     const orderId = searchParams.get("orderId");
 

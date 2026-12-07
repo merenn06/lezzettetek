@@ -1,9 +1,9 @@
 import { computeOrderTotals } from '@/lib/shipping/order-totals';
-import type { OnlinePaymentDiscountSettings } from '@/lib/payment/online-discount-settings';
+import type { OnlinePaymentDiscountSettings } from '@/lib/payment/online-discount-math';
 import {
   resolveOnlinePaymentDiscountParams,
   resolveOnlinePaymentDiscountPercentForOrder,
-} from '@/lib/payment/online-discount-settings';
+} from '@/lib/payment/online-discount-math';
 
 export type IyzicoOrderTotalInput = {
   productSubtotal: number;

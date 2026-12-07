@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { sendMail } from "@/lib/email/sendMail";
+import { requireAdminApi } from "@/lib/auth/require-admin";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -71,6 +72,9 @@ function chunkArray<T>(items: T[], size: number): T[][] {
 
 export async function POST(request: Request) {
   try {
+    const forbidden = await requireAdminApi();
+    if (forbidden) return forbidden;
+
     if (!supabaseUrl || !supabaseServiceKey) {
       return NextResponse.json(
         { success: false, error: "Supabase env değişkenleri eksik." },

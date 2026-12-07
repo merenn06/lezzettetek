@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
-import { calculateOnlinePaymentDiscountAmount } from '@/lib/payment/online-discount-settings';
+import { calculateOnlinePaymentDiscountAmount } from '@/lib/payment/online-discount-math';
 import { formatTurkishLira } from '@/lib/format/currency';
 import { useOnlinePaymentDiscountConfig } from '@/components/payment/OnlinePaymentDiscountNotice';
 

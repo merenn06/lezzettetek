@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { calculateOnlinePaymentDiscountAmount } from '@/lib/payment/online-discount-settings';
+import { calculateOnlinePaymentDiscountAmount } from '@/lib/payment/online-discount-math';
 import { formatOnlinePaymentAdvantageLine } from '@/lib/payment/online-discount-marketing';
 
 type Settings = {

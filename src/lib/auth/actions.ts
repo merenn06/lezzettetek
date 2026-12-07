@@ -4,6 +4,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { phoneToEmail } from '@/lib/auth/phoneEmail';
 import { normalizePhoneTR } from '@/lib/phone/normalizePhoneTR';
 import { revalidatePath } from 'next/cache';
+import { buildProfileSelfInsertPayload } from '@/lib/auth/profile-write-payload';
 
 export async function signInWithPassword(email: string, password: string) {
   const supabase = await createSupabaseServerClient();
@@ -78,14 +79,13 @@ export async function signUpWithPassword(email: string, password: string, fullNa
   }
 
   // User oluştuysa profile ekle (mümkünse hemen)
-  const { error: profileError } = await supabase
-    .from('profiles')
-    .insert({
-      id: data.user.id,
-      full_name: fullName,
-      email,
-      phone: null,
-    });
+  const profileRow = buildProfileSelfInsertPayload({
+    id: data.user.id,
+    full_name: fullName,
+    email,
+    phone: null,
+  });
+  const { error: profileError } = await supabase.from('profiles').insert(profileRow);
 
   if (profileError) {
     console.error('[signUp] Profile insert error:', profileError);
@@ -137,12 +137,13 @@ export async function signUpWithPhonePassword(phone: string, password: string, f
     };
   }
 
-  const { error: profileError } = await supabase.from('profiles').insert({
+  const profileRow = buildProfileSelfInsertPayload({
     id: data.user.id,
     full_name: fullName,
     phone: normalizedPhone,
     email: null,
   });
+  const { error: profileError } = await supabase.from('profiles').insert(profileRow);
 
   if (profileError) {
     console.error('[phone-signUp] Profile insert error:', profileError);

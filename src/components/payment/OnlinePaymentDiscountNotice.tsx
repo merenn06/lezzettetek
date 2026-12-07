@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { formatTurkishLira } from '@/lib/format/currency';
-import type { OnlinePaymentDiscountParams } from '@/lib/payment/online-discount-settings';
+import type { OnlinePaymentDiscountParams } from '@/lib/payment/online-discount-math';
 
 type OnlinePaymentDiscountNoticeProps = {
   /** Sepet/özet tutarı; verilirse tasarruf gösterilir */

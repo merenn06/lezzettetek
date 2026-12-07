@@ -9,7 +9,7 @@ import {
 } from '@/lib/custom-box/retail-product-eligibility';
 import { resolveRetailProductGramaj } from '@/lib/custom-box/retail-jar-catalog';
 import { RETAIL_SALES_CHANNEL } from '@/lib/products/retail-store';
-import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { requireAdminApi } from '@/lib/auth/require-admin';
 import type { ProductCategory } from '@/types/product';
 import {
   DEFAULT_CUSTOM_BOX_COST_SETTINGS,
@@ -63,22 +63,6 @@ const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const supabase =
   supabaseUrl && supabaseServiceKey ? createClient(supabaseUrl, supabaseServiceKey) : null;
 
-const ALLOWED_ROLES = new Set(['admin', 'staff']);
-
-async function requireAdminSession(): Promise<boolean> {
-  const sb = await createSupabaseServerClient();
-  const {
-    data: { session },
-  } = await sb.auth.getSession();
-  if (!session) return false;
-  const { data: profile } = await sb
-    .from('profiles')
-    .select('role')
-    .eq('id', session.user.id)
-    .maybeSingle();
-  const role = profile?.role ? String(profile.role).trim().toLowerCase() : '';
-  return ALLOWED_ROLES.has(role);
-}
 
 export const dynamic = 'force-dynamic';
 
@@ -99,10 +83,8 @@ const RETAIL_LIST_SELECT = `
 `;
 
 export async function GET() {
-  const authorized = await requireAdminSession();
-  if (!authorized) {
-    return NextResponse.json({ success: false, error: 'Yetkisiz' }, { status: 403 });
-  }
+  const forbidden = await requireAdminApi();
+  if (forbidden) return forbidden;
 
   const settings = await fetchCustomBoxSettings();
 
@@ -253,10 +235,8 @@ export async function PUT(req: Request) {
     return NextResponse.json({ success: false, error: 'Supabase yapılandırması eksik.' }, { status: 500 });
   }
 
-  const authorized = await requireAdminSession();
-  if (!authorized) {
-    return NextResponse.json({ success: false, error: 'Yetkisiz' }, { status: 403 });
-  }
+  const forbidden = await requireAdminApi();
+  if (forbidden) return forbidden;
 
   try {
     const body = await req.json();

@@ -9,7 +9,7 @@ import {
 import { computeOrderTotals } from './order-totals';
 import { buildCartOrderTotals } from '../cart/use-cart-order-totals';
 import { computeIyzicoCheckoutTotals } from '../payment/iyzico-order-total';
-import { DEFAULT_ONLINE_PAYMENT_DISCOUNT } from '../payment/online-discount-settings';
+import { DEFAULT_ONLINE_PAYMENT_DISCOUNT } from '../payment/online-discount-math';
 import { buildWhatsappCartMessage } from '../whatsapp/cart-message';
 
 const ONLINE_OFF = 0;
