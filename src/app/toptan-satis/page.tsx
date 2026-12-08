@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import WholesalePhoneConversionTracker from "@/components/analytics/WholesalePhoneConversionTracker";
 import ToptanSatisClient from "./ToptanSatisClient";
 
 export const metadata: Metadata = {
@@ -8,5 +9,10 @@ export const metadata: Metadata = {
 };
 
 export default function ToptanSatisPage() {
-  return <ToptanSatisClient />;
+  return (
+    <>
+      <WholesalePhoneConversionTracker />
+      <ToptanSatisClient />
+    </>
+  );
 }

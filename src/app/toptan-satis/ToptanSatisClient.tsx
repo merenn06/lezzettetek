@@ -23,6 +23,7 @@ import {
 } from "@/lib/wholesale/category-filter";
 import { mergeWholesaleWithRetailImages } from "@/lib/wholesale/retail-image-slug-map";
 import { filterRetailStoreProducts } from "@/lib/products/retail-store";
+import { TOPTAN_SATIS_PAGE_ROOT_ID } from "@/components/analytics/WholesalePhoneConversionTracker";
 
 const STAND_SLIDES = [
   {
@@ -273,7 +274,7 @@ export default function ToptanSatisClient() {
   );
 
   return (
-    <main className="bg-white text-[#242424]">
+    <main id={TOPTAN_SATIS_PAGE_ROOT_ID} className="bg-white text-[#242424]">
       {/* Hero */}
       <section
         aria-labelledby="toptan-hero-heading"

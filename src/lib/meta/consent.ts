@@ -1,3 +1,4 @@
+import { syncGoogleAdsMeasurement } from "@/lib/analytics/google-ads-consent";
 import {
   applyMetaPixelConsentState,
   syncMetaPixelAfterConsentChange,
@@ -81,8 +82,10 @@ export function setMarketingConsent(state: MarketingConsentChoice): void {
   if (state === "denied") {
     applyMetaPixelConsentState(false);
     clearOptionalAdvertisingCookies();
+    syncGoogleAdsMeasurement("denied");
   } else {
     syncMetaPixelAfterConsentChange("granted");
+    syncGoogleAdsMeasurement("granted");
   }
   dispatchConsentChanged(state);
 }

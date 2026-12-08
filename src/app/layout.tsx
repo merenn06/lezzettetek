@@ -16,6 +16,7 @@ import MetaPixel from "@/components/analytics/MetaPixel";
 import MetaPageViewTracker from "@/components/analytics/MetaPageViewTracker";
 import MetaFbclidCapture from "@/components/analytics/MetaFbclidCapture";
 import MarketingConsentBanner from "@/components/consent/MarketingConsentBanner";
+import GoogleAdsConsentSync from "@/components/analytics/GoogleAdsConsentSync";
 
 const playfair = Playfair_Display({
   subsets: ["latin"],
@@ -68,10 +69,18 @@ export default function RootLayout({
             window.dataLayer = window.dataLayer || [];
             function gtag(){dataLayer.push(arguments);}
             gtag('js', new Date());
+            gtag('consent', 'default', {
+              ad_storage: 'denied',
+              ad_user_data: 'denied',
+              ad_personalization: 'denied',
+              analytics_storage: 'granted',
+              wait_for_update: 500
+            });
             gtag('config', 'G-P70KBVS3CT');
           `}
         </Script>
         <MetaPixel />
+        <GoogleAdsConsentSync />
         <CartProvider>
           <SiteChromeProvider>
             <FlyToCartProvider>
