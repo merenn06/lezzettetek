@@ -1,21 +1,28 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabaseClient';
-import { sendOrderPurchaseCapi } from '@/lib/meta/send-order-purchase-capi';
 import { retrieveCheckoutForm } from '@/lib/iyzico/checkout';
+import { retrieveIyzicoPaymentDetail } from '@/lib/iyzico/payment-detail';
 import type { IyzicoRetrieveResult } from '@/lib/iyzico/types';
-import { createYurticiShipmentForOrder } from '@/lib/shipping/yurtici';
 import { restoreCustomBoxStockForCancelledOrder } from '@/lib/custom-box/restore-order-stock';
-import { recommitCustomBoxStockAfterLatePayment } from '@/lib/custom-box/recommit-order-stock';
 import { fetchOnlinePaymentDiscountSettings } from '@/lib/payment/online-discount-settings';
 import {
   computeIyzicoCheckoutTotals,
   iyzicoTotalMatchesStoredOrder,
 } from '@/lib/payment/iyzico-order-total';
 import { splitOrderItemsForIyzico } from '@/lib/payment/iyzico-basket';
-import { fetchOrderPurchaseAnalyticsLines } from '@/lib/analytics/fetch-order-purchase-lines';
-import { dispatchEmailsAfterIyzicoPaid } from '@/lib/email/dispatch-order-emails';
 import { createOrderViewAccessToken } from '@/lib/orders/order-access-token';
 import { buildThankYouSessionExchangePath } from '@/lib/orders/order-view-url';
+import {
+  findOtherOrderWithIyzicoPaymentId,
+  validateIyzicoPaymentBinding,
+  validateIyzicoPaymentDetailBinding,
+} from '@/lib/payment/iyzico-callback-guards';
+import { fulfillIyzicoPaidOrder } from '@/lib/payment/iyzico-fulfill-paid-order';
+import {
+  IYZICO_NOT_PAID_PAYMENT_STATUS_OR,
+  IYZICO_PAYABLE_CAPTURE_STATUSES,
+  isOrderPayableForIyzicoCapture,
+} from '@/lib/payment/iyzico-payable-order';
 
 const sb = supabase!;
 
@@ -164,8 +171,8 @@ export async function POST(req: NextRequest): Promise<Response> {
             iyzico_payment_id: result.paymentId || null,
           })
           .eq('id', orderId)
-          .in('status', ['pending_payment', 'payment_failed'])
-          .neq('payment_status', 'paid')
+          .in('status', [...IYZICO_PAYABLE_CAPTURE_STATUSES])
+          .or(IYZICO_NOT_PAID_PAYMENT_STATUS_OR)
           .select('id');
         if (failedRows?.length) {
           await restoreCustomBoxStockForCancelledOrder(orderId);
@@ -187,9 +194,69 @@ export async function POST(req: NextRequest): Promise<Response> {
     console.log('[iyzico-callback] Payment ID:', paymentId);
     console.log('[iyzico-callback] Paid price:', paidPrice);
 
-    // Verify conversationId matches orderId (security check)
-    if (conversationId && conversationId !== orderId) {
-      console.warn('[iyzico-callback] conversationId mismatch:', conversationId, 'vs', orderId);
+    const { data: orderForBinding } = await sb
+      .from('orders')
+      .select('payment_method, payment_token, status, payment_status')
+      .eq('id', orderId)
+      .maybeSingle();
+
+    if (!orderForBinding || orderForBinding.payment_method !== 'iyzico') {
+      console.error('[iyzico-callback] Order missing or not iyzico:', orderId);
+      return createRedirect(
+        req,
+        `/odeme-basarisiz?orderId=${encodeURIComponent(orderId)}&reason=${encodeURIComponent('Geçersiz sipariş')}`
+      );
+    }
+
+    let binding = validateIyzicoPaymentBinding({
+      orderId,
+      callbackToken: token,
+      storedPaymentToken: orderForBinding.payment_token,
+      retrieve: {
+        conversationId,
+        basketId: result.basketId,
+      },
+    });
+
+    if (
+      !binding.ok &&
+      binding.code === 'missing_order_binding' &&
+      paymentId
+    ) {
+      try {
+        const detail = await retrieveIyzicoPaymentDetail(paymentId, {
+          conversationId: orderId,
+          paymentConversationId: orderId,
+        });
+        if (detail.status === 'success' && detail.paymentId === paymentId) {
+          const detailBinding = validateIyzicoPaymentDetailBinding({
+            orderId,
+            detail,
+          });
+          if (detailBinding.ok) {
+            binding = validateIyzicoPaymentBinding({
+              orderId,
+              callbackToken: token,
+              storedPaymentToken: orderForBinding.payment_token,
+              retrieve: {
+                conversationId: detail.conversationId ?? conversationId,
+                basketId: detail.basketId ?? result.basketId,
+                paymentConversationId: detail.paymentConversationId,
+              },
+            });
+          }
+        }
+      } catch (detailErr) {
+        console.error('[iyzico-callback] payment detail enrichment failed:', detailErr);
+      }
+    }
+
+    if (!binding.ok) {
+      console.error('[iyzico-callback] payment binding rejected:', binding);
+      return createRedirect(
+        req,
+        `/odeme-basarisiz?orderId=${encodeURIComponent(orderId)}&reason=${encodeURIComponent(binding.message)}`
+      );
     }
 
     // Update order based on payment status
@@ -250,6 +317,25 @@ export async function POST(req: NextRequest): Promise<Response> {
         }
       }
 
+      if (paymentId) {
+        const otherOrderId = await findOtherOrderWithIyzicoPaymentId(
+          sb,
+          paymentId,
+          orderId
+        );
+        if (otherOrderId) {
+          console.error('[iyzico-callback] paymentId already linked to another order', {
+            paymentId,
+            otherOrderId,
+            orderId,
+          });
+          return createRedirect(
+            req,
+            `/odeme-basarisiz?orderId=${encodeURIComponent(orderId)}&reason=${encodeURIComponent('Ödeme kaydı başka siparişe bağlı')}`
+          );
+        }
+      }
+
       if (paidPrice && payableOrder && payableItems?.length && !paidAmountLooksValid) {
         const paidNum = parseFloat(String(paidPrice));
         try {
@@ -259,13 +345,13 @@ export async function POST(req: NextRequest): Promise<Response> {
               payment_provider: 'iyzico',
               payment_token: token,
               iyzico_payment_id: paymentId || null,
-              payment_status: null,
+              payment_status: 'awaiting_payment',
               status: 'pending_payment',
               payment_error_message: `paid_price_mismatch:paid=${paidNum}:expected=${expectedPayableTotal ?? 'n/a'}`,
             })
             .eq('id', orderId)
-            .in('status', ['pending_payment', 'payment_failed'])
-            .neq('payment_status', 'paid');
+            .in('status', [...IYZICO_PAYABLE_CAPTURE_STATUSES])
+            .or(IYZICO_NOT_PAID_PAYMENT_STATUS_OR);
         } catch (mismatchErr) {
           console.error('[iyzico-callback] mismatch handling failed', mismatchErr);
         }
@@ -292,8 +378,8 @@ export async function POST(req: NextRequest): Promise<Response> {
         .from('orders')
         .update(updateData)
         .eq('id', orderId)
-        .in('status', ['pending_payment', 'payment_failed'])
-        .neq('payment_status', 'paid')
+        .in('status', [...IYZICO_PAYABLE_CAPTURE_STATUSES])
+        .or(IYZICO_NOT_PAID_PAYMENT_STATUS_OR)
         .select('id');
 
       if (updateError) {
@@ -310,57 +396,19 @@ export async function POST(req: NextRequest): Promise<Response> {
         if (again?.status === 'paid' || again?.payment_status === 'paid') {
           return createRedirect(req, await resolveThankYouRedirectPath(orderId));
         }
-        console.warn(`[iyzico-callback] SUCCESS but order ${orderId} not in payable state`);
+        console.warn(`[iyzico-callback] SUCCESS but order ${orderId} not in payable state`, {
+          status: again?.status,
+          payment_status: again?.payment_status,
+          payableByRule: again ? isOrderPayableForIyzicoCapture(again) : false,
+        });
         return createRedirect(req, `/odeme-basarisiz?orderId=${encodeURIComponent(orderId)}&reason=${encodeURIComponent('Sipariş durumu ödeme için uygun değil')}`);
-      }
-
-      try {
-        await recommitCustomBoxStockAfterLatePayment(sb, orderId);
-      } catch (recommitErr) {
-        console.error('[iyzico-callback] custom box recommit after late payment:', recommitErr);
       }
 
       console.log(`[iyzico-callback] Order ${orderId} updated successfully as paid`);
 
-      const { data: purchaseOrder } = await sb
-        .from('orders')
-        .select(
-          'id, total_price, customer_name, phone, email, city, district'
-        )
-        .eq('id', orderId)
-        .single();
-
-      const purchaseAnalytics = await fetchOrderPurchaseAnalyticsLines(orderId);
-
-      await sendOrderPurchaseCapi({
-        order: purchaseOrder ?? { id: orderId },
-        items: purchaseAnalytics?.metaItems ?? [],
-        snapshot: null,
-        requireDbClaim: true,
-      });
-
-      try {
-        await dispatchEmailsAfterIyzicoPaid(orderId);
-      } catch (mailErr) {
-        console.error('[iyzico-callback] order email dispatch failed:', mailErr);
-      }
-
-      // Automatically create Yurtiçi shipment after successful payment
-      try {
-        console.log(`[iyzico-callback] Attempting to create shipment for order ${orderId}`);
-        const shipmentResult = await createYurticiShipmentForOrder(orderId);
-        
-        if (shipmentResult.ok) {
-          console.log(`[iyzico-callback] Shipment created successfully for order ${orderId}, tracking: ${shipmentResult.trackingNumber}`);
-        } else {
-          console.warn(`[iyzico-callback] Shipment creation failed for order ${orderId}: ${shipmentResult.error}`);
-          // Order remains paid, but shipping_status will be 'create_failed'
-          // Customer still gets redirected to success page
-        }
-      } catch (shipmentError) {
-        console.error(`[iyzico-callback] Error creating shipment for order ${orderId}:`, shipmentError);
-        // Don't fail the payment flow - order is already paid
-        // Shipping can be created manually later
+      const fulfill = await fulfillIyzicoPaidOrder(sb, orderId);
+      if (!fulfill.ok) {
+        console.warn('[iyzico-callback] fulfillment partial failure', fulfill.steps);
       }
 
       return createRedirect(req, await resolveThankYouRedirectPath(orderId));
@@ -390,8 +438,8 @@ export async function POST(req: NextRequest): Promise<Response> {
           .from('orders')
           .update(updateData)
           .eq('id', orderId)
-          .in('status', ['pending_payment', 'payment_failed'])
-          .neq('payment_status', 'paid')
+          .in('status', [...IYZICO_PAYABLE_CAPTURE_STATUSES])
+          .or(IYZICO_NOT_PAID_PAYMENT_STATUS_OR)
           .select('id');
         if (failedRows?.length) {
           await restoreCustomBoxStockForCancelledOrder(orderId);

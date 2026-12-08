@@ -2,6 +2,7 @@ export interface IyzicoRetrieveResult {
   status: string;
   paymentStatus?: string;
   conversationId?: string;
+  basketId?: string;
   paymentId?: string;
   paidPrice?: string;
   errorMessage?: string;

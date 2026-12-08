@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { restoreCustomBoxStockForCancelledOrder } from './restore-order-stock';
+import { IYZICO_NOT_PAID_PAYMENT_STATUS_OR } from '@/lib/payment/iyzico-payable-order';
 
 const DEFAULT_TTL_MINUTES = 120;
 
@@ -51,7 +52,7 @@ export async function expireStalePendingPaymentOrders(
       })
       .eq('id', orderId)
       .eq('status', 'pending_payment')
-      .neq('payment_status', 'paid')
+      .or(IYZICO_NOT_PAID_PAYMENT_STATUS_OR)
       .select('id');
 
     if (updErr || !updated?.length) continue;

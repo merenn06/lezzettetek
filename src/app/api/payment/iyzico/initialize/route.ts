@@ -17,6 +17,10 @@ import {
   isCustomBoxOrderItem,
   splitOrderItemsForIyzico,
 } from '@/lib/payment/iyzico-basket';
+import {
+  IYZICO_NOT_PAID_PAYMENT_STATUS_OR,
+  IYZICO_PAYABLE_CAPTURE_STATUSES,
+} from '@/lib/payment/iyzico-payable-order';
 
 const sb = supabase!;
 
@@ -383,6 +387,27 @@ export async function POST(req: NextRequest): Promise<Response> {
     }
 
     console.log('[iyzico-initialize] Payment form created successfully, token:', result.token?.substring(0, 20) + '...');
+
+    if (result.token) {
+      const { error: tokenSaveError } = await sb
+        .from('orders')
+        .update({
+          payment_provider: 'iyzico',
+          payment_token: result.token,
+        })
+        .eq('id', orderId)
+        .in('status', [...IYZICO_PAYABLE_CAPTURE_STATUSES])
+        .or(IYZICO_NOT_PAID_PAYMENT_STATUS_OR);
+
+      if (tokenSaveError) {
+        console.error('[iyzico-initialize] payment_token kaydı başarısız:', tokenSaveError);
+        return NextResponse.json(
+          { ok: false, error: 'Ödeme oturumu siparişe bağlanamadı.' },
+          { status: 500 }
+        );
+      }
+    }
+
     return NextResponse.json(
       {
         ok: true,

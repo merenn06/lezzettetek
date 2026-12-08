@@ -363,9 +363,10 @@ export async function createOrderWithItems(
   
   // Set payment_status based on payment method
   // COD (kapida or cod) -> awaiting_payment
-  // Online (iyzico, havale) -> null (will be set when paid)
-  
-  const paymentStatus = isCOD ? 'awaiting_payment' : null;
+  // iyzico -> awaiting_payment (PostgREST .neq('paid') NULL sorununa ek olarak açık durum)
+  // havale -> null (ödeme bildirimi sonrası güncellenir)
+  const paymentStatus =
+    isCOD || orderData.payment_method === 'iyzico' ? 'awaiting_payment' : null;
   
   // Set shipping_payment_type for COD orders
   // Frontend'den gelen değeri kullan; yoksa COD için "card" varsayılanı
