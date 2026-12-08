@@ -24,6 +24,8 @@ import {
 import { mergeWholesaleWithRetailImages } from "@/lib/wholesale/retail-image-slug-map";
 import { filterRetailStoreProducts } from "@/lib/products/retail-store";
 import { TOPTAN_SATIS_PAGE_ROOT_ID } from "@/components/analytics/WholesalePhoneConversionTracker";
+import WhatsAppSupportLink from "@/components/whatsapp/WhatsAppSupportLink";
+import { WHATSAPP_WHOLESALE_QUOTE_MESSAGE } from "@/lib/whatsapp/constants";
 
 const STAND_SLIDES = [
   {
@@ -87,17 +89,6 @@ export default function ToptanSatisClient() {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState<WholesaleCategoryFilterId>("all");
-
-  const whatsappMessage = useMemo(
-    () =>
-      "Merhaba, Tek Lezzet toptan satış için fiyat teklifi almak istiyorum. Firma adım: __ / Şehir: __ / Tahmini aylık alım: __.",
-    []
-  );
-
-  const whatsappLink = useMemo(() => {
-    const encoded = encodeURIComponent(whatsappMessage);
-    return `https://wa.me/905532350634?text=${encoded}`;
-  }, [whatsappMessage]);
 
   const closeModal = () => setIsOpen(false);
   const openQuoteModal = () => setIsOpen(true);
@@ -527,14 +518,13 @@ export default function ToptanSatisClient() {
             İşletmenize özel ürün seçenekleri ve toptan fiyat teklifleri için bizimle iletişime geçin.
           </p>
           <div className="mt-5 flex flex-col items-center justify-center gap-2 sm:flex-row sm:gap-3">
-            <a
-              href={whatsappLink}
-              target="_blank"
-              rel="noopener noreferrer"
+            <WhatsAppSupportLink
+              message={WHATSAPP_WHOLESALE_QUOTE_MESSAGE}
+              source="wholesale_contact_band"
               className="inline-flex min-h-[48px] w-full max-w-xs items-center justify-center rounded-lg bg-white px-6 text-base font-semibold text-[#35452E] transition-colors hover:bg-[#F7F3E8] sm:w-auto"
             >
               WhatsApp&apos;tan Teklif Al
-            </a>
+            </WhatsAppSupportLink>
             <a
               href="tel:+905532350634"
               className="inline-flex min-h-[48px] w-full max-w-xs items-center justify-center rounded-lg border border-white/35 px-6 text-base font-semibold text-white transition-colors hover:bg-white/10 sm:w-auto"
@@ -581,14 +571,13 @@ export default function ToptanSatisClient() {
               birini seçebilirsiniz.
             </p>
             <div className="mt-6 grid gap-3">
-              <a
-                href={whatsappLink}
-                target="_blank"
-                rel="noopener noreferrer"
+              <WhatsAppSupportLink
+                message={WHATSAPP_WHOLESALE_QUOTE_MESSAGE}
+                source="wholesale_quote_modal"
                 className="inline-flex items-center justify-center rounded-lg bg-[#35452E] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#2a3724]"
               >
                 WhatsApp&apos;tan Yazın
-              </a>
+              </WhatsAppSupportLink>
               <a
                 href="tel:+905532350634"
                 className="inline-flex items-center justify-center rounded-lg border border-[#E8E2D8] px-5 py-3 text-sm font-semibold text-[#242424] transition-colors hover:bg-[#F7F3E8]"

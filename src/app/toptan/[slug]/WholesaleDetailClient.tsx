@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useMemo } from "react";
 import type { Product } from "@/types/product";
 import { formatProductContentReact } from "@/lib/formatProductContentReact";
+import WhatsAppSupportLink from "@/components/whatsapp/WhatsAppSupportLink";
+import { WHATSAPP_WHOLESALE_QUOTE_MESSAGE } from "@/lib/whatsapp/constants";
 
 type WholesaleDetailClientProps = {
   product: Product;
@@ -13,17 +14,6 @@ type WholesaleDetailClientProps = {
 export default function WholesaleDetailClient({
   product,
 }: WholesaleDetailClientProps) {
-  const whatsappMessage = useMemo(
-    () =>
-      "Merhaba, Tek Lezzet toptan satış için fiyat teklifi almak istiyorum. Firma adım: __ / Şehir: __ / Tahmini aylık alım: __.",
-    []
-  );
-
-  const whatsappLink = useMemo(() => {
-    const encoded = encodeURIComponent(whatsappMessage);
-    return `https://wa.me/905532350634?text=${encoded}`;
-  }, [whatsappMessage]);
-
   return (
     <main className="min-h-screen bg-gradient-to-b from-green-50 to-white py-12">
       <div className="max-w-6xl mx-auto px-4">
@@ -115,14 +105,13 @@ export default function WholesaleDetailClient({
 
               {/* Toptan fiyat teklifi CTA */}
               <div className="mt-4">
-                <a
-                  href={whatsappLink}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <WhatsAppSupportLink
+                  message={WHATSAPP_WHOLESALE_QUOTE_MESSAGE}
+                  source="wholesale_product_detail"
                   className="inline-flex w-full items-center justify-center rounded-xl bg-green-700 px-6 py-3 text-sm font-semibold text-white shadow-md hover:bg-green-800 transition-colors"
                 >
                   Toptan Fiyat Teklifi Al
-                </a>
+                </WhatsAppSupportLink>
               </div>
 
             </div>

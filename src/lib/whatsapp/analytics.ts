@@ -2,7 +2,7 @@ import { getGtag } from '@/lib/analytics/gtag';
 import { buildMetaEventId } from '@/lib/meta/eventId';
 import { META_EVENT_NAMES } from '@/lib/meta/constants';
 import { trackMetaPixelEvent } from '@/lib/meta/pixel';
-import type { WhatsappClickSource } from './constants';
+import { isWholesaleWhatsappClickSource, type WhatsappClickSource } from './constants';
 
 export type WhatsappClickAnalytics = {
   source: WhatsappClickSource;
@@ -12,8 +12,27 @@ export type WhatsappClickAnalytics = {
 
 const firedClickKeys = new Set<string>();
 
+export function resetWhatsappClickDedupeForTests(): void {
+  firedClickKeys.clear();
+}
+
 function clickDedupeKey(source: WhatsappClickSource, cartValue: number, itemCount: number): string {
   return `${source}|${cartValue}|${itemCount}`;
+}
+
+function wholesaleChannelForSource(source: WhatsappClickSource): 'retail' | 'wholesale' {
+  return isWholesaleWhatsappClickSource(source) ? 'wholesale' : 'retail';
+}
+
+function buildGa4WhatsappPayload(params: WhatsappClickAnalytics) {
+  return {
+    source: params.source,
+    placement: params.source,
+    channel: wholesaleChannelForSource(params.source),
+    cart_value: params.cartValue,
+    currency: 'TRY' as const,
+    item_count: params.itemCount,
+  };
 }
 
 /**
@@ -29,12 +48,11 @@ export function trackWhatsappClick(params: WhatsappClickAnalytics): void {
 
   const gtag = getGtag();
   if (gtag) {
-    gtag('event', 'whatsapp_click', {
-      source: params.source,
-      cart_value: params.cartValue,
-      currency: 'TRY',
-      item_count: params.itemCount,
-    });
+    const payload = buildGa4WhatsappPayload(params);
+    gtag('event', 'whatsapp_click', payload);
+    if (isWholesaleWhatsappClickSource(params.source)) {
+      gtag('event', 'wholesale_whatsapp_click', payload);
+    }
   }
 
   const eventId = buildMetaEventId(
