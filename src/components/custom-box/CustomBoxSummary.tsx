@@ -25,6 +25,8 @@ type CustomBoxSummaryProps = {
   addonProducts?: CustomBoxCatalogProduct[];
   addonUnitPrices?: Record<string, number | null>;
   shippingEligibleSubtotal?: number;
+  /** Sepet tutarı (oluşturulan kutu hariç) — ücretsiz kargo mesajı ayrımı */
+  cartEligibleSubtotal?: number;
   freeShippingWithCurrentBox?: boolean;
   /** Boş kutu önizlemesinde ücretsiz kargo mesajını gizlemek için */
   showShippingProgress?: boolean;
@@ -57,6 +59,7 @@ export default function CustomBoxSummary({
   addonProducts = [],
   addonUnitPrices = {},
   shippingEligibleSubtotal = 0,
+  cartEligibleSubtotal,
   freeShippingWithCurrentBox = false,
   showShippingProgress = true,
   minimal = false,
@@ -275,6 +278,7 @@ export default function CustomBoxSummary({
         <div className="mt-3">
           <FreeShippingProgressBar
             eligibleProductSubtotal={shippingEligibleSubtotal}
+            cartEligibleProductSubtotal={cartEligibleSubtotal}
             freeShippingWithCurrentBox={freeShippingWithCurrentBox}
             compact={compact}
           />

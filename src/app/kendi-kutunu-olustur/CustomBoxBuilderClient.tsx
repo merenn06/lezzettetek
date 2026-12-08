@@ -22,7 +22,10 @@ import { isCustomBoxProductPurchasable } from '@/lib/custom-box/catalog-db';
 import { unitJarPriceForCalculation } from '@/lib/custom-box/catalog-pricing';
 import { calculateCustomBoxPricing, countSelectedJars } from '@/lib/custom-box/pricing';
 import { getCatalogUnitPriceForCapacity } from '@/lib/custom-box/size-pricing';
-import { isFreeShippingEligible } from '@/lib/shipping';
+import {
+  computeCustomBoxBuilderShippingEligible,
+  customBoxUnlocksFreeShipping,
+} from '@/lib/shipping/shipping-eligible-subtotal';
 import { useSiteHeaderOffset } from '@/components/urunlerimiz/product-detail/useSiteHeaderOffset';
 import { getCustomBoxSizeCartLabel } from '@/lib/custom-box/box-size-marketing';
 
@@ -38,8 +41,13 @@ export default function CustomBoxBuilderClient({ editBoxId = null }: CustomBoxBu
   const headerOffset = useSiteHeaderOffset();
   const stickyTop = headerOffset > 0 ? headerOffset + 12 : undefined;
 
-  const { addCustomBox, updateCustomBox, syncFreshAddonsFromBoxes, customBoxes, getTotalPrice } =
-    useCart();
+  const {
+    addCustomBox,
+    updateCustomBox,
+    syncFreshAddonsFromBoxes,
+    customBoxes,
+    items: cartItems,
+  } = useCart();
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [previewMode, setPreviewMode] = useState(false);
   const [sizes, setSizes] = useState<CustomBoxSizeConfig[]>([]);
@@ -170,34 +178,37 @@ export default function CustomBoxBuilderClient({ editBoxId = null }: CustomBoxBu
     return calculateCustomBoxPricing(pricingLines).finalPrice;
   }, [selectedSize, lines, unitPrices, retailUnitPrices]);
 
-  const cartSubtotalWithoutInProgress = useMemo(() => {
-    let total = getTotalPrice();
-    if (isEditMode && editBox) {
-      total -= editBox.finalPrice;
-    }
-    return total;
-  }, [getTotalPrice, isEditMode, editBox]);
-
-  const freshAddonSubtotal = useMemo(() => {
-    return Object.entries(addonLines).reduce((sum, [id, qty]) => {
-      if (qty <= 0) return sum;
-      const p = freshProducts.find((x) => x.id === id);
-      const unit = p?.retailPrice ?? p?.unitJarPrice ?? 0;
-      return sum + unit * qty;
-    }, 0);
-  }, [addonLines, freshProducts]);
-
-  const shippingEligibleSubtotal = useMemo(
-    () => cartSubtotalWithoutInProgress + inProgressBoxTotal + freshAddonSubtotal,
-    [cartSubtotalWithoutInProgress, inProgressBoxTotal, freshAddonSubtotal]
+  const shippingBreakdown = useMemo(
+    () =>
+      computeCustomBoxBuilderShippingEligible({
+        cartItems,
+        cartBoxes: customBoxes,
+        editingBoxId: isEditMode ? editBoxId : null,
+        inProgressBoxFinalPrice: inProgressBoxTotal,
+        inProgressAddonLines: addonLines,
+        freshCatalog: freshProducts,
+      }),
+    [
+      cartItems,
+      customBoxes,
+      isEditMode,
+      editBoxId,
+      inProgressBoxTotal,
+      addonLines,
+      freshProducts,
+    ]
   );
 
-  const freeShippingWithCurrentBox = useMemo(() => {
-    return (
-      !isFreeShippingEligible(cartSubtotalWithoutInProgress) &&
-      isFreeShippingEligible(shippingEligibleSubtotal)
-    );
-  }, [cartSubtotalWithoutInProgress, shippingEligibleSubtotal]);
+  const shippingEligibleSubtotal = shippingBreakdown.combinedEligibleSubtotal;
+
+  const freeShippingWithCurrentBox = useMemo(
+    () =>
+      customBoxUnlocksFreeShipping(
+        shippingBreakdown.cartEligibleSubtotal,
+        shippingBreakdown.combinedEligibleSubtotal
+      ),
+    [shippingBreakdown.cartEligibleSubtotal, shippingBreakdown.combinedEligibleSubtotal]
+  );
 
   const boxPricing = useCustomBoxPricing(selectedSize, lines, unitPrices, retailUnitPrices);
 
@@ -509,6 +520,7 @@ export default function CustomBoxBuilderClient({ editBoxId = null }: CustomBoxBu
       addonProducts={freshProducts}
       addonUnitPrices={addonUnitPrices}
       shippingEligibleSubtotal={shippingEligibleSubtotal}
+      cartEligibleSubtotal={shippingBreakdown.cartEligibleSubtotal}
       freeShippingWithCurrentBox={freeShippingWithCurrentBox}
       showShippingProgress={hasBuilderSelection}
     >
@@ -683,6 +695,7 @@ export default function CustomBoxBuilderClient({ editBoxId = null }: CustomBoxBu
       addonProducts={freshProducts}
       addonUnitPrices={addonUnitPrices}
               shippingEligibleSubtotal={shippingEligibleSubtotal}
+              cartEligibleSubtotal={shippingBreakdown.cartEligibleSubtotal}
               freeShippingWithCurrentBox={freeShippingWithCurrentBox}
               showShippingProgress={hasBuilderSelection}
             >

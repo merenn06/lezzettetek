@@ -11,6 +11,11 @@ import {
 type FreeShippingProgressBarProps = {
   /** İndirim sonrası ürün toplamı; sepette genelde kupon yok */
   eligibleProductSubtotal: number;
+  /**
+   * Kutu oluşturucu: sepetteki tutar (devam eden kutu hariç).
+   * Sepet zaten ücretsiz kargodaysa ayrı mesaj gösterilir.
+   */
+  cartEligibleProductSubtotal?: number;
   /** Sepet eşiğin altındayken bu kutu ile ücretsiz kargo sağlanacaksa */
   freeShippingWithCurrentBox?: boolean;
   formatPrice?: (n: number) => string;
@@ -23,6 +28,7 @@ const defaultFormat = (n: number) =>
 
 export default function FreeShippingProgressBar({
   eligibleProductSubtotal,
+  cartEligibleProductSubtotal,
   freeShippingWithCurrentBox = false,
   formatPrice = defaultFormat,
   className = '',
@@ -31,6 +37,9 @@ export default function FreeShippingProgressBar({
   const remaining = remainingForFreeShipping(eligibleProductSubtotal);
   const qualified = isFreeShippingEligible(eligibleProductSubtotal);
   const progress = freeShippingProgressPercent(eligibleProductSubtotal);
+  const cartAlreadyFreeShipping =
+    cartEligibleProductSubtotal != null &&
+    isFreeShippingEligible(cartEligibleProductSubtotal);
 
   return (
     <div
@@ -45,9 +54,11 @@ export default function FreeShippingProgressBar({
         <p className={`text-[#242424] leading-snug ${compact ? 'text-xs' : 'text-sm'}`}>
           {qualified ? (
             <span className="font-semibold text-[#35452E]">
-              {freeShippingWithCurrentBox
-                ? 'Bu kutuyla kargonuz ücretsiz olacak!'
-                : 'Tebrikler! Kargonuz ücretsiz.'}
+              {cartAlreadyFreeShipping
+                ? 'Sepetinizde kargo ücretsiz'
+                : freeShippingWithCurrentBox
+                  ? 'Bu kutuyla kargonuz ücretsiz olacak!'
+                  : 'Tebrikler! Kargonuz ücretsiz.'}
             </span>
           ) : (
             <>
