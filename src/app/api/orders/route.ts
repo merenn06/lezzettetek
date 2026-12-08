@@ -16,9 +16,8 @@ import { supabase } from "@/lib/supabaseClient";
 import { computeOrderTotals } from "@/lib/shipping/order-totals";
 import { resolveOnlinePaymentDiscountParams } from "@/lib/payment/online-discount-math";
 import { fetchOnlinePaymentDiscountSettings } from "@/lib/payment/online-discount-settings.server";
-import {
-  createOrderPaymentAccessToken,
-} from "@/lib/payment/order-payment-access";
+import { createOrderPaymentAccessToken } from "@/lib/payment/order-payment-access";
+import { createOrderViewAccessToken } from "@/lib/orders/order-access-token";
 import { resolveCustomBoxesFromPayload } from "@/lib/custom-box/resolve-order";
 import type { CustomBoxOrderPayload } from "@/types/custom-box";
 import { isCustomBoxLocalPreview } from "@/lib/custom-box/preview";
@@ -27,6 +26,8 @@ import { expireStalePendingPaymentOrders } from "@/lib/custom-box/expire-pending
 import { validateAggregatedSourceStock } from "@/lib/custom-box/aggregate-stock";
 import { buildOrderFinancialSummaryFromTotals } from "@/lib/orders/order-financial-summary";
 import { buildMetaPurchaseItemsFromCheckout } from "@/lib/analytics/order-purchase-lines";
+import { resolveOrderLinkUserId } from "@/lib/auth/customer-auth";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 type CheckoutRequestBody = {
   customer_name: string;
@@ -283,10 +284,17 @@ export async function POST(req: Request) {
       campaign_code: previewTotals.normalizedCoupon,
     };
 
+    const supabaseAuth = await createSupabaseServerClient();
+    const {
+      data: { user: checkoutUser },
+    } = await supabaseAuth.auth.getUser();
+    const linkedUserId = resolveOrderLinkUserId(checkoutUser);
+
     const { orderId, createdAt } = await createOrderWithItems(
       orderData,
       mappedItems,
-      resolvedBoxes
+      resolvedBoxes,
+      linkedUserId
     );
 
     const clientEventSourceUrl =
@@ -356,12 +364,11 @@ export async function POST(req: Request) {
       orderId,
       message: "Siparişiniz başarıyla oluşturuldu.",
     };
-    if (payment_method === "iyzico") {
-      responseBody.paymentAccessToken = createOrderPaymentAccessToken(
-        orderId,
-        createdAt
-      );
-    }
+    responseBody.paymentAccessToken = createOrderPaymentAccessToken(
+      orderId,
+      createdAt
+    );
+    responseBody.orderViewToken = createOrderViewAccessToken(orderId, createdAt);
 
     return NextResponse.json(responseBody, { status: 201 });
   } catch (error: unknown) {

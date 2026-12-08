@@ -608,8 +608,18 @@ export default function CheckoutPage() {
       clearCart();
 
       // Redirect after 2 seconds
+      const viewToken =
+        typeof result.orderViewToken === 'string' ? result.orderViewToken : '';
       setTimeout(() => {
-        router.push(`/tesekkurler?orderId=${result.orderId}`);
+        if (viewToken && result.orderId) {
+          const params = new URLSearchParams({
+            orderId: result.orderId,
+            viewToken,
+          });
+          window.location.href = `/api/orders/thank-you-session?${params.toString()}`;
+        } else {
+          router.push('/tesekkurler');
+        }
       }, 2000);
     } catch (error) {
       setApiError(error instanceof Error ? error.message : 'Sipariş gönderilirken bir hata oluştu');

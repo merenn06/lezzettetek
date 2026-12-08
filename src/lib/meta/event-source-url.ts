@@ -7,6 +7,10 @@ const SENSITIVE_QUERY_KEYS = new Set([
   "phone",
   "tel",
   "token",
+  "access",
+  "viewtoken",
+  "paymentaccesstoken",
+  "orderviewtoken",
   "turnstile_token",
 ]);
 
@@ -31,7 +35,11 @@ export function sanitizeEventSourceUrl(
 
     for (const key of [...parsed.searchParams.keys()]) {
       const lower = key.toLowerCase();
-      if (SENSITIVE_QUERY_KEYS.has(lower) || lower.startsWith("utm_")) {
+      if (
+        SENSITIVE_QUERY_KEYS.has(lower) ||
+        lower.startsWith("utm_") ||
+        lower.includes("token")
+      ) {
         parsed.searchParams.delete(key);
       }
     }

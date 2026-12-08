@@ -8,34 +8,29 @@ import {
   buildOrderFinancialSummaryFromStoredOrder,
   sumOrderLinesProductSubtotal,
 } from '@/lib/orders/order-financial-summary';
+import { fetchOrderIfViewTokenValid } from '@/lib/orders/verify-order-view-access';
 import { supabase } from '@/lib/supabaseClient';
 
 type ThankYouOrderSummaryProps = {
   orderId: string;
+  accessToken: string;
 };
-
-async function fetchOrderHeader(orderId: string) {
-  if (!supabase) return null;
-  const { data } = await supabase
-    .from('orders')
-    .select(
-      'total_price, discount_amount, online_payment_discount_amount, shipping_fee'
-    )
-    .eq('id', orderId)
-    .maybeSingle();
-  return data;
-}
 
 export default async function ThankYouOrderSummary({
   orderId,
+  accessToken,
 }: ThankYouOrderSummaryProps) {
-  const [order, items, boxes] = await Promise.all([
-    fetchOrderHeader(orderId),
-    fetchOrderItemsForDisplay(orderId),
-    fetchOrderCustomBoxesForDisplay(orderId),
+  const order = await fetchOrderIfViewTokenValid(orderId, accessToken);
+  if (!order || !supabase) {
+    return null;
+  }
+
+  const [items, boxes] = await Promise.all([
+    fetchOrderItemsForDisplay(supabase, orderId),
+    fetchOrderCustomBoxesForDisplay(supabase, orderId),
   ]);
 
-  if (!order || (items.length === 0 && boxes.length === 0)) {
+  if (items.length === 0 && boxes.length === 0) {
     return null;
   }
 
@@ -44,7 +39,10 @@ export default async function ThankYouOrderSummary({
     customBoxes: boxes.map((b) => ({ final_price: b.final_price })),
   });
 
-  const summary = buildOrderFinancialSummaryFromStoredOrder(order, linesSubtotal);
+  const summary = buildOrderFinancialSummaryFromStoredOrder(
+    { ...order, total_price: order.total_price ?? 0 },
+    linesSubtotal
+  );
 
   const formatPrice = (n: number) =>
     n.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });

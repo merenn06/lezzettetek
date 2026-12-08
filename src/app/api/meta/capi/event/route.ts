@@ -7,6 +7,7 @@ import { isAdminPath } from "@/lib/meta/constants";
 import { isServerMarketingConsentGranted } from "@/lib/meta/consent-server";
 import { getMetaCookiesFromRequest } from "@/lib/meta/server-cookies";
 import type { MetaCapiCustomData } from "@/lib/meta/capi";
+import { sanitizeEventSourceUrl } from "@/lib/meta/event-source-url";
 
 export const runtime = "nodejs";
 
@@ -175,17 +176,11 @@ export async function POST(request: Request) {
 
     let eventSourceUrl: string | undefined;
     if (typeof body.eventSourceUrl === "string" && body.eventSourceUrl.trim()) {
-      try {
-        const parsed = new URL(body.eventSourceUrl.trim());
-        if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-          eventSourceUrl = parsed.toString();
-        }
-      } catch {
-        return NextResponse.json(
-          { ok: false, error: "Invalid eventSourceUrl" },
-          { status: 400 }
-        );
-      }
+      const pathname =
+        typeof body.pathname === "string" && body.pathname.trim()
+          ? body.pathname.trim()
+          : undefined;
+      eventSourceUrl = sanitizeEventSourceUrl(body.eventSourceUrl.trim(), pathname);
     }
 
     const customData = sanitizeCustomData(body.customData);

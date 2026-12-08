@@ -14,8 +14,29 @@ import {
 import { splitOrderItemsForIyzico } from '@/lib/payment/iyzico-basket';
 import { fetchOrderPurchaseAnalyticsLines } from '@/lib/analytics/fetch-order-purchase-lines';
 import { dispatchEmailsAfterIyzicoPaid } from '@/lib/email/dispatch-order-emails';
+import { createOrderViewAccessToken } from '@/lib/orders/order-access-token';
+import { buildThankYouSessionExchangePath } from '@/lib/orders/order-view-url';
 
 const sb = supabase!;
+
+async function resolveThankYouRedirectPath(
+  orderId: string,
+  options?: { paymentReview?: boolean }
+): Promise<string> {
+  const { data } = await sb
+    .from('orders')
+    .select('created_at')
+    .eq('id', orderId)
+    .maybeSingle();
+  const createdAt = data?.created_at ? String(data.created_at) : '';
+  if (!createdAt) {
+    return `/tesekkurler?orderId=${encodeURIComponent(orderId)}`;
+  }
+  const viewToken = createOrderViewAccessToken(orderId, createdAt);
+  return buildThankYouSessionExchangePath(orderId, viewToken, {
+    paymentReview: options?.paymentReview,
+  });
+}
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -185,7 +206,7 @@ export async function POST(req: NextRequest): Promise<Response> {
         existingOrder?.status === 'paid' ||
         existingOrder?.payment_status === 'paid'
       ) {
-        return createRedirect(req, `/tesekkurler?orderId=${encodeURIComponent(orderId)}`);
+        return createRedirect(req, await resolveThankYouRedirectPath(orderId));
       }
 
       const { data: payableOrder } = await sb
@@ -250,7 +271,7 @@ export async function POST(req: NextRequest): Promise<Response> {
         }
         return createRedirect(
           req,
-          `/tesekkurler?orderId=${encodeURIComponent(orderId)}&payment_review=1`
+          await resolveThankYouRedirectPath(orderId, { paymentReview: true })
         );
       }
 
@@ -277,7 +298,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
       if (updateError) {
         console.error('[iyzico-callback] Order update error:', updateError);
-        return createRedirect(req, `/tesekkurler?orderId=${encodeURIComponent(orderId)}`);
+        return createRedirect(req, await resolveThankYouRedirectPath(orderId));
       }
 
       if (!paidRows?.length) {
@@ -287,7 +308,7 @@ export async function POST(req: NextRequest): Promise<Response> {
           .eq('id', orderId)
           .maybeSingle();
         if (again?.status === 'paid' || again?.payment_status === 'paid') {
-          return createRedirect(req, `/tesekkurler?orderId=${encodeURIComponent(orderId)}`);
+          return createRedirect(req, await resolveThankYouRedirectPath(orderId));
         }
         console.warn(`[iyzico-callback] SUCCESS but order ${orderId} not in payable state`);
         return createRedirect(req, `/odeme-basarisiz?orderId=${encodeURIComponent(orderId)}&reason=${encodeURIComponent('Sipariş durumu ödeme için uygun değil')}`);
@@ -342,7 +363,7 @@ export async function POST(req: NextRequest): Promise<Response> {
         // Shipping can be created manually later
       }
 
-      return createRedirect(req, `/tesekkurler?orderId=${encodeURIComponent(orderId)}`);
+      return createRedirect(req, await resolveThankYouRedirectPath(orderId));
     } else {
       // Payment failed
       const failureMessage = result.errorMessage || `Ödeme başarısız: ${paymentStatus}`;

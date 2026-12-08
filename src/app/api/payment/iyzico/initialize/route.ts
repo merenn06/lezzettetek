@@ -94,12 +94,11 @@ export async function POST(req: NextRequest): Promise<Response> {
         created_at: String(order.created_at),
         payment_method: order.payment_method,
         status: order.status,
-        email: order.email,
-        customer_email: order.customer_email,
+        user_id: order.user_id ?? null,
       },
       paymentAccessToken,
       admin,
-      userEmail: user?.email ?? null,
+      userId: user?.id ?? null,
     });
 
     if (!paymentAuth.allowed) {

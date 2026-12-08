@@ -1,19 +1,17 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { authorizeIyzicoPaymentInitialize } from './order-payment-access';
 import {
-  authorizeIyzicoPaymentInitialize,
   createOrderPaymentAccessToken,
-  orderEmailMatchesUser,
   verifyOrderPaymentAccessToken,
-} from './order-payment-access';
+} from '../orders/order-access-token';
 
 const order = {
   id: '11111111-1111-4111-8111-111111111111',
   created_at: '2026-01-01T12:00:00.000Z',
   payment_method: 'iyzico' as const,
   status: 'pending_payment',
-  email: 'musteri@ornek.com',
-  customer_email: null,
+  user_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
 };
 
 describe('order payment access', () => {
@@ -23,12 +21,12 @@ describe('order payment access', () => {
     assert.equal(verifyOrderPaymentAccessToken(order.id, order.created_at, 'bad'), false);
   });
 
-  it('denies initialize without admin, token, or matching email', () => {
+  it('denies initialize without admin, token, or matching user_id', () => {
     const res = authorizeIyzicoPaymentInitialize({
       order,
       paymentAccessToken: null,
       admin: null,
-      userEmail: 'baska@ornek.com',
+      userId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
     });
     assert.equal(res.allowed, false);
     if (!res.allowed) {
@@ -42,21 +40,32 @@ describe('order payment access', () => {
       order,
       paymentAccessToken: token,
       admin: null,
-      userEmail: null,
+      userId: null,
     });
     assert.equal(res.allowed, true);
     if (res.allowed) assert.equal(res.reason, 'payment_token');
   });
 
-  it('allows logged-in customer when email matches order', () => {
+  it('allows logged-in customer when user_id matches order', () => {
     const res = authorizeIyzicoPaymentInitialize({
       order,
       paymentAccessToken: null,
       admin: null,
-      userEmail: 'musteri@ornek.com',
+      userId: order.user_id,
     });
     assert.equal(res.allowed, true);
-    if (res.allowed) assert.equal(res.reason, 'owner_email');
+    if (res.allowed) assert.equal(res.reason, 'owner_user_id');
+  });
+
+  it('does not allow email-only ownership for guest order', () => {
+    const guestOrder = { ...order, user_id: null };
+    const res = authorizeIyzicoPaymentInitialize({
+      order: guestOrder,
+      paymentAccessToken: null,
+      admin: null,
+      userId: order.user_id,
+    });
+    assert.equal(res.allowed, false);
   });
 
   it('allows admin regardless of token', () => {
@@ -64,19 +73,9 @@ describe('order payment access', () => {
       order,
       paymentAccessToken: null,
       admin: { userId: 'a', email: 'admin@x.com', role: 'admin' },
-      userEmail: null,
+      userId: null,
     });
     assert.equal(res.allowed, true);
     if (res.allowed) assert.equal(res.reason, 'admin');
-  });
-
-  it('matches customer_email fallback', () => {
-    assert.equal(
-      orderEmailMatchesUser(
-        { email: null, customer_email: 'A@Ornek.com' },
-        'a@ornek.com'
-      ),
-      true
-    );
   });
 });

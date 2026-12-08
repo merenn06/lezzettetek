@@ -1,7 +1,9 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getUser } from '@/lib/auth/actions';
-import { fetchCustomerOrdersByEmail } from '@/lib/orders/customer-orders';
+import { isCustomerOrderAccessDisabled } from '@/lib/auth/customer-auth';
+import { fetchCustomerOrdersForSession } from '@/lib/orders/customer-orders';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
 import LogoutButton from './LogoutButton';
 
 export const dynamic = 'force-dynamic';
@@ -9,12 +11,17 @@ export const dynamic = 'force-dynamic';
 export default async function AccountPage() {
   const user = await getUser();
 
-  // Giriş yapılmamışsa login'e yönlendir
   if (!user) {
     redirect('/login?next=/account');
   }
 
-  const orders = user.email ? await fetchCustomerOrdersByEmail(user.email) : [];
+  const ordersAccessDisabled = isCustomerOrderAccessDisabled();
+  let orders: Awaited<ReturnType<typeof fetchCustomerOrdersForSession>> = [];
+
+  if (!ordersAccessDisabled) {
+    const supabase = await createSupabaseServerClient();
+    orders = await fetchCustomerOrdersForSession(supabase);
+  }
 
   const formatPrice = (n: number) =>
     n.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -24,6 +31,13 @@ export default async function AccountPage() {
       <div className="container mx-auto max-w-2xl">
         <div className="bg-white rounded-2xl shadow-lg p-8">
           <h1 className="text-3xl font-bold text-gray-900 mb-6">Hesabım</h1>
+
+          {ordersAccessDisabled && (
+            <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              Sipariş geçmişi görüntüleme geçici olarak devre dışı. Yeni sipariş vermeye devam
+              edebilirsiniz; destek için iletişime geçin.
+            </div>
+          )}
 
           <div className="space-y-6">
             <div>
@@ -74,6 +88,13 @@ export default async function AccountPage() {
                   ))}
                 </ul>
               </div>
+            )}
+
+            {!ordersAccessDisabled && orders.length === 0 && (
+              <p className="text-sm text-gray-600 border-t border-gray-200 pt-6">
+                Bu hesaba bağlı sipariş bulunmuyor. Misafir olarak verdiğiniz siparişler otomatik
+                eklenmez; gelecekte güvenli sahiplenme adımları eklenecek.
+              </p>
             )}
 
             <div className="pt-4 border-t border-gray-200">

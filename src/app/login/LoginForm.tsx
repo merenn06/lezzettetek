@@ -124,6 +124,12 @@ export default function LoginForm({ next }: { next?: string }) {
             />
           </div>
 
+          <p className="text-right text-sm">
+            <Link href="/forgot-password" className="font-medium text-green-700 hover:text-green-800">
+              Şifremi unuttum
+            </Link>
+          </p>
+
           <button
             type="submit"
             disabled={isLoading}

@@ -12,6 +12,7 @@ import {
 import { isCustomBoxInfrastructureReady } from '@/lib/custom-box/infrastructure';
 import { normalizeCustomerShippingFeeSnapshot } from '@/lib/orders/order-financial-summary';
 import { isOrderShippingFeeColumnReady } from '@/lib/orders/shipping-fee-column';
+import { isOrderUserIdColumnReady } from '@/lib/orders/order-user-id-column';
 
 export type OrderItemInput = {
   product_id: string; // UUID
@@ -306,6 +307,7 @@ export async function createOrderWithItems(
   orderData: CreateOrderInput,
   items: OrderItemInput[],
   customBoxes: ResolvedCustomBoxForOrder[] = [],
+  linkedUserId: string | null = null
 ): Promise<{ orderId: string; createdAt: string }> {
   if (!supabase) {
     throw new Error('Supabase client başlatılamadı. Env değişkenlerini kontrol et.');
@@ -385,6 +387,7 @@ export async function createOrderWithItems(
   });
   
   const shippingFeeColumnReady = await isOrderShippingFeeColumnReady(supabase);
+  const userIdColumnReady = await isOrderUserIdColumnReady(supabase);
   const orderInsertRow: Record<string, unknown> = {
     customer_name: orderData.customer_name,
     phone: orderData.phone,
@@ -412,6 +415,10 @@ export async function createOrderWithItems(
 
   if (shippingFeeColumnReady) {
     orderInsertRow.shipping_fee = normalizeCustomerShippingFeeSnapshot(totals.shippingFee);
+  }
+
+  if (userIdColumnReady && linkedUserId) {
+    orderInsertRow.user_id = linkedUserId;
   }
 
   const { data: order, error: orderError } = await supabase

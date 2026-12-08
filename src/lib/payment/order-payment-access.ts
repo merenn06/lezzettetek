@@ -1,5 +1,10 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { AuthenticatedAdmin } from '@/lib/auth/require-admin';
+import {
+  createOrderPaymentAccessToken,
+  verifyOrderPaymentAccessToken,
+} from '@/lib/orders/order-access-token';
+
+export { createOrderPaymentAccessToken, verifyOrderPaymentAccessToken };
 
 const PAYABLE_IYZICO_STATUSES = new Set(['pending_payment', 'payment_failed']);
 
@@ -8,76 +13,24 @@ export type OrderPaymentAccessOrder = {
   created_at: string;
   payment_method?: string | null;
   status?: string | null;
-  email?: string | null;
-  customer_email?: string | null;
+  user_id?: string | null;
 };
-
-function getOrderPaymentAccessSecret(): string {
-  return (
-    process.env.ORDER_PAYMENT_ACCESS_SECRET?.trim() ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
-    'dev-order-payment-access-secret'
-  );
-}
-
-export function createOrderPaymentAccessToken(
-  orderId: string,
-  createdAt: string
-): string {
-  const payload = `${orderId}.${createdAt}`;
-  return createHmac('sha256', getOrderPaymentAccessSecret())
-    .update(payload)
-    .digest('base64url');
-}
-
-export function verifyOrderPaymentAccessToken(
-  orderId: string,
-  createdAt: string,
-  token: string | null | undefined
-): boolean {
-  if (!token || typeof token !== 'string' || !orderId || !createdAt) return false;
-  const expected = createOrderPaymentAccessToken(orderId, createdAt);
-  try {
-    const a = Buffer.from(expected);
-    const b = Buffer.from(token);
-    if (a.length !== b.length) return false;
-    return timingSafeEqual(a, b);
-  } catch {
-    return false;
-  }
-}
-
-function normalizeEmail(value: string | null | undefined): string | null {
-  if (!value || typeof value !== 'string') return null;
-  const t = value.trim().toLowerCase();
-  return t.length > 0 ? t : null;
-}
-
-export function orderEmailMatchesUser(
-  order: Pick<OrderPaymentAccessOrder, 'email' | 'customer_email'>,
-  userEmail: string | null | undefined
-): boolean {
-  const user = normalizeEmail(userEmail);
-  if (!user) return false;
-  const orderEmail = normalizeEmail(order.email) ?? normalizeEmail(order.customer_email);
-  return orderEmail === user;
-}
 
 export type AuthorizeIyzicoInitializeInput = {
   order: OrderPaymentAccessOrder;
   paymentAccessToken?: string | null;
   admin: AuthenticatedAdmin | null;
-  userEmail: string | null | undefined;
+  userId: string | null | undefined;
 };
 
 export type AuthorizeIyzicoInitializeResult =
-  | { allowed: true; reason: 'admin' | 'payment_token' | 'owner_email' }
+  | { allowed: true; reason: 'admin' | 'payment_token' | 'owner_user_id' }
   | { allowed: false; httpStatus: 403 | 400; error: string };
 
 export function authorizeIyzicoPaymentInitialize(
   input: AuthorizeIyzicoInitializeInput
 ): AuthorizeIyzicoInitializeResult {
-  const { order, paymentAccessToken, admin, userEmail } = input;
+  const { order, paymentAccessToken, admin, userId } = input;
 
   if (order.payment_method !== 'iyzico') {
     return {
@@ -104,8 +57,9 @@ export function authorizeIyzicoPaymentInitialize(
     return { allowed: true, reason: 'payment_token' };
   }
 
-  if (orderEmailMatchesUser(order, userEmail)) {
-    return { allowed: true, reason: 'owner_email' };
+  const ownerId = order.user_id?.trim();
+  if (userId && ownerId && ownerId === userId) {
+    return { allowed: true, reason: 'owner_user_id' };
   }
 
   return {

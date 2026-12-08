@@ -17,6 +17,28 @@ const nextConfig = {
   },
   // iyzipay paketini external olarak işaretle - filesystem erişimi için gerekli
   serverExternalPackages: ['iyzipay'],
+  async headers() {
+    return [
+      {
+        source: '/tesekkurler',
+        headers: [
+          {
+            key: 'Referrer-Policy',
+            value: 'strict-origin-when-cross-origin',
+          },
+        ],
+      },
+      {
+        source: '/api/orders/thank-you-session',
+        headers: [
+          {
+            key: 'Referrer-Policy',
+            value: 'no-referrer',
+          },
+        ],
+      },
+    ];
+  },
 };
 
 module.exports = nextConfig;

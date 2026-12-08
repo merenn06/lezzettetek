@@ -1,4 +1,5 @@
-import { supabase } from '@/lib/supabaseClient';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { isCustomerOrderAccessDisabled } from '@/lib/auth/customer-auth';
 import { CUSTOM_BOX_PLACEHOLDER_PRODUCT_ID } from '@/lib/custom-box/defaults';
 import type { Order, OrderItem } from '@/types/orders';
 
@@ -7,17 +8,16 @@ export type CustomerOrderListRow = Pick<
   'id' | 'created_at' | 'total_price' | 'status' | 'shipping_fee' | 'payment_method'
 >;
 
-export async function fetchCustomerOrdersByEmail(
-  email: string,
+/** Oturum + RLS ile müşterinin user_id bağlı siparişleri (e-posta filtresi yok). */
+export async function fetchCustomerOrdersForSession(
+  supabase: SupabaseClient,
   limit = 20
 ): Promise<CustomerOrderListRow[]> {
-  if (!supabase || !email.trim()) return [];
+  if (isCustomerOrderAccessDisabled()) return [];
 
-  const normalized = email.trim();
   const { data, error } = await supabase
     .from('orders')
     .select('id, created_at, total_price, status, shipping_fee, payment_method')
-    .or(`email.eq.${normalized},customer_email.eq.${normalized}`)
     .order('created_at', { ascending: false })
     .limit(limit);
 
@@ -29,26 +29,29 @@ export async function fetchCustomerOrdersByEmail(
   return (data ?? []) as CustomerOrderListRow[];
 }
 
-export async function fetchCustomerOrderByIdForEmail(
-  orderId: string,
-  email: string
+export async function fetchCustomerOrderByIdForSession(
+  supabase: SupabaseClient,
+  orderId: string
 ): Promise<Order | null> {
-  if (!supabase || !email.trim()) return null;
+  if (isCustomerOrderAccessDisabled() || !orderId.trim()) return null;
 
-  const normalized = email.trim();
   const { data, error } = await supabase
     .from('orders')
-    .select('*')
+    .select(
+      'id, created_at, user_id, status, payment_method, total_price, shipping_fee, discount_amount, online_payment_discount_amount'
+    )
     .eq('id', orderId)
-    .or(`email.eq.${normalized},customer_email.eq.${normalized}`)
     .maybeSingle();
 
   if (error || !data) return null;
   return data as Order;
 }
 
-export async function fetchOrderItemsForDisplay(orderId: string): Promise<OrderItem[]> {
-  if (!supabase) return [];
+export async function fetchOrderItemsForDisplay(
+  supabase: SupabaseClient,
+  orderId: string
+): Promise<OrderItem[]> {
+  if (!orderId.trim()) return [];
 
   const { data: itemsData, error } = await supabase
     .from('order_items')
@@ -64,13 +67,16 @@ export async function fetchOrderItemsForDisplay(orderId: string): Promise<OrderI
   );
 
   const productIds = [...new Set(retailRows.map((item) => item.product_id))];
-  const { data: productsData } = await supabase
-    .from('products')
-    .select('id, name')
-    .in('id', productIds);
+  let productNameMap = new Map<string, string>();
 
-  const productNameMap = new Map<string, string>();
-  (productsData ?? []).forEach((p) => productNameMap.set(p.id, p.name));
+  if (productIds.length > 0) {
+    const { data: productsData } = await supabase
+      .from('products')
+      .select('id, name')
+      .in('id', productIds);
+
+    (productsData ?? []).forEach((p) => productNameMap.set(p.id, p.name));
+  }
 
   return retailRows.map((item) => {
     const unit = item.unit_price ?? 0;
@@ -102,9 +108,10 @@ export type OrderCustomBoxDisplay = {
 };
 
 export async function fetchOrderCustomBoxesForDisplay(
+  supabase: SupabaseClient,
   orderId: string
 ): Promise<OrderCustomBoxDisplay[]> {
-  if (!supabase) return [];
+  if (!orderId.trim()) return [];
 
   const { data, error } = await supabase
     .from('order_custom_boxes')

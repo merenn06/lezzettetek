@@ -5,6 +5,7 @@ import {
   type MetaPixelEventParams,
 } from "./pixel";
 import type { BrowserCapiEventName } from "./browser-event-capi";
+import { sanitizeEventSourceUrl } from "./event-source-url";
 
 const BROWSER_TRACKABLE_EVENTS = new Set<MetaEventName>([
   META_EVENT_NAMES.PAGE_VIEW,
@@ -64,8 +65,10 @@ export function trackBrowserEvent(
     return false;
   }
 
-  const eventSourceUrl = window.location.href;
   const resolvedPathname = pathname ?? window.location.pathname;
+  const eventSourceUrl =
+    sanitizeEventSourceUrl(window.location.href, resolvedPathname) ??
+    sanitizeEventSourceUrl(undefined, resolvedPathname);
 
   sendBrowserEventToCapi({
     eventName: eventName as BrowserCapiEventName,

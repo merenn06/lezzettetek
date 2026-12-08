@@ -1,61 +1,77 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
+import { cookies } from 'next/headers';
 import MetaPurchaseTracker from '@/components/analytics/MetaPurchaseTracker';
 import GoogleAnalyticsPurchaseTracker from '@/components/analytics/GoogleAnalyticsPurchaseTracker';
 import ThankYouOrderSummary from './ThankYouOrderSummary';
+import ThankYouSensitiveQueryScrub from './ThankYouSensitiveQueryScrub';
 import { fetchOrderPurchaseAnalyticsLines } from '@/lib/analytics/fetch-order-purchase-lines';
 import {
   parseOrderTotalPrice,
   shouldSendBrowserPurchaseEvent,
 } from '@/lib/analytics/order-purchase-eligibility';
-import { supabase } from '@/lib/supabaseClient';
 import { isIyzicoPaidPriceManualReview } from '@/lib/payment/iyzico-manual-review';
+import { fetchOrderIfViewTokenValid } from '@/lib/orders/verify-order-view-access';
+import {
+  ORDER_VIEW_COOKIE_NAME,
+  parseOrderViewCookieValue,
+} from '@/lib/orders/order-view-cookie';
+import { verifyOrderViewAccessToken } from '@/lib/orders/order-access-token';
+import { supabase } from '@/lib/supabaseClient';
 
 type ThankYouPageProps = {
-  searchParams: Promise<{ orderId?: string; payment_review?: string }>;
+  searchParams: Promise<{ orderId?: string; payment_review?: string; access?: string }>;
 };
 
-type OrderPurchaseRow = {
-  id: string;
-  total_price: number | string | null;
-  payment_method: string | null;
-  payment_status: string | null;
-  status: string | null;
-  payment_error_message?: string | null;
-};
+async function resolveViewTokenForOrder(
+  orderId: string,
+  legacyAccess: string | undefined
+): Promise<string | null> {
+  const jar = await cookies();
+  const fromCookie = parseOrderViewCookieValue(jar.get(ORDER_VIEW_COOKIE_NAME)?.value);
+  if (fromCookie?.orderId === orderId) {
+    return fromCookie.viewToken;
+  }
 
-async function getOrderForPurchase(
-  orderId: string
-): Promise<OrderPurchaseRow | null> {
-  if (!supabase) return null;
-
-  const { data, error } = await supabase
-    .from('orders')
-    .select(
-      'id, total_price, payment_method, payment_status, status, payment_error_message'
-    )
-    .eq('id', orderId)
-    .single();
-
-  if (error || !data) {
+  if (!legacyAccess?.trim() || !supabase) {
     return null;
   }
 
-  return data;
+  const { data } = await supabase
+    .from('orders')
+    .select('created_at')
+    .eq('id', orderId)
+    .maybeSingle();
+  if (!data?.created_at) return null;
+
+  const createdAt = String(data.created_at);
+  if (verifyOrderViewAccessToken(orderId, createdAt, legacyAccess)) {
+    return legacyAccess.trim();
+  }
+  return null;
 }
 
-export default async function TesekkurlerPage({
+export default async function ThankYouPage({
   searchParams,
 }: ThankYouPageProps) {
   const params = await searchParams;
-  const orderId = params?.orderId;
+  const orderId = params?.orderId?.trim();
 
   let purchaseTracker: ReactNode = null;
   let paymentManualReview = false;
-  let orderForDisplay: OrderPurchaseRow | null = null;
+  let viewToken: string | null = null;
+  let orderForDisplay: Awaited<ReturnType<typeof fetchOrderIfViewTokenValid>> = null;
 
   if (orderId) {
-    orderForDisplay = await getOrderForPurchase(orderId);
+    viewToken = await resolveViewTokenForOrder(orderId, params?.access);
+    if (viewToken) {
+      orderForDisplay = await fetchOrderIfViewTokenValid(orderId, viewToken);
+    }
+  }
+
+  const canShowOrderDetails = Boolean(orderForDisplay);
+
+  if (orderForDisplay && orderId && viewToken) {
     paymentManualReview =
       params?.payment_review === '1' ||
       isIyzicoPaidPriceManualReview(orderForDisplay);
@@ -90,6 +106,7 @@ export default async function TesekkurlerPage({
 
   return (
     <main className="min-h-screen bg-gradient-to-b from-green-50 to-white py-12">
+      <ThankYouSensitiveQueryScrub />
       {purchaseTracker}
       <div className="max-w-6xl mx-auto px-4">
         <div className="max-w-2xl mx-auto">
@@ -129,7 +146,7 @@ export default async function TesekkurlerPage({
               </p>
             )}
 
-            {orderId && (
+            {canShowOrderDetails && orderId && (
               <div className="mb-8">
                 <p className="text-sm text-gray-500 mb-2">Sipariş Numaranız:</p>
                 <p className="text-xl font-mono font-semibold text-green-700 bg-green-50 px-4 py-2 rounded-lg inline-block">
@@ -138,7 +155,16 @@ export default async function TesekkurlerPage({
               </div>
             )}
 
-            {orderId ? <ThankYouOrderSummary orderId={orderId} /> : null}
+            {canShowOrderDetails && orderId && viewToken ? (
+              <ThankYouOrderSummary orderId={orderId} accessToken={viewToken} />
+            ) : null}
+
+            {!canShowOrderDetails && orderId && (
+              <p className="mb-6 text-sm text-gray-500">
+                Sipariş özeti güvenli oturum veya onay e-postanızdaki bağlantı ile
+                görüntülenebilir.
+              </p>
+            )}
 
             <div className="flex flex-col sm:flex-row gap-4 justify-center mt-8">
               <Link

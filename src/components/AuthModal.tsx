@@ -348,23 +348,20 @@ function SignupForm({ onSuccess }: { onSuccess: () => void }) {
         return;
       }
 
-      // User null gelirse (nadir durum) login ekranına yönlendir
-      if (!result.user) {
-        setError('Kullanıcı oluşturulamadı. Lütfen giriş yapmayı deneyin.');
+      if ('needsEmailConfirmation' in result && result.needsEmailConfirmation) {
+        setError(null);
+        setSuccessMessage(result.message || 'E-posta kutunuzu kontrol edin.');
         setIsLoading(false);
         return;
       }
 
-      // Session varsa direkt giriş yapılmış (email confirmation kapalı)
-      if (result.session) {
-        // Başarılı kayıt ve giriş
+      if ('session' in result && result.session && 'user' in result && result.user) {
         router.refresh();
         onSuccess();
         return;
       }
 
-      // Session yoksa (email confirmation açık olabilir) login ekranına yönlendir
-      setError('Kayıt başarılı ancak giriş yapılamadı. Lütfen giriş yapmayı deneyin.');
+      setError('Kayıt alındı. E-posta doğrulaması sonrası giriş yapabilirsiniz.');
       setIsLoading(false);
     } catch (err) {
       setError('Beklenmeyen bir hata oluştu. Lütfen tekrar deneyin.');

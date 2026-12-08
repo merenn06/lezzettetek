@@ -7,6 +7,8 @@ export type PaymentStatus = 'unpaid' | 'awaiting_payment' | 'paid' | 'failed' | 
 export type Order = {
   id: string;
   created_at: string;
+  /** Doğrulanmış oturum açmış müşteri; misafir siparişlerinde null. */
+  user_id?: string | null;
   customer_name: string;
   phone: string;
   email: string | null;

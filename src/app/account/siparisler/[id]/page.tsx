@@ -3,8 +3,9 @@ import { notFound, redirect } from 'next/navigation';
 import OrderFinancialBreakdown from '@/components/orders/OrderFinancialBreakdown';
 import OrderCustomBoxDisplayBlock from '@/components/orders/OrderCustomBoxDisplayBlock';
 import { getUser } from '@/lib/auth/actions';
+import { isCustomerOrderAccessDisabled } from '@/lib/auth/customer-auth';
 import {
-  fetchCustomerOrderByIdForEmail,
+  fetchCustomerOrderByIdForSession,
   fetchOrderCustomBoxesForDisplay,
   fetchOrderItemsForDisplay,
 } from '@/lib/orders/customer-orders';
@@ -12,6 +13,7 @@ import {
   buildOrderFinancialSummaryFromStoredOrder,
   sumOrderLinesProductSubtotal,
 } from '@/lib/orders/order-financial-summary';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,19 +37,24 @@ function formatDate(dateString: string) {
 
 export default async function AccountOrderDetailPage({ params }: Props) {
   const user = await getUser();
-  if (!user?.email) {
+  if (!user) {
     redirect('/login?next=/account');
   }
 
+  if (isCustomerOrderAccessDisabled()) {
+    redirect('/account');
+  }
+
   const { id: orderId } = await params;
-  const order = await fetchCustomerOrderByIdForEmail(orderId, user.email);
+  const supabase = await createSupabaseServerClient();
+  const order = await fetchCustomerOrderByIdForSession(supabase, orderId);
   if (!order) {
     notFound();
   }
 
   const [items, boxes] = await Promise.all([
-    fetchOrderItemsForDisplay(orderId),
-    fetchOrderCustomBoxesForDisplay(orderId),
+    fetchOrderItemsForDisplay(supabase, orderId),
+    fetchOrderCustomBoxesForDisplay(supabase, orderId),
   ]);
 
   const linesSubtotal = sumOrderLinesProductSubtotal({
