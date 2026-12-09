@@ -61,24 +61,30 @@ function resolvePixelId(
   return null;
 }
 
-/** Returns true when Meta Pixel should run in the browser. */
+function isMetaMeasurementModeOff(): boolean {
+  const mode = (
+    process.env.NEXT_PUBLIC_META_MEASUREMENT_MODE ??
+    process.env.META_MEASUREMENT_MODE ??
+    "production"
+  )
+    .trim()
+    .toLowerCase();
+  return mode === "off";
+}
+
+/** Returns true when Meta Pixel should run in the browser (hostname ayrıca kontrol edilir). */
 export function isMetaPixelEnabled(): boolean {
   if (process.env.META_PIXEL_ENABLED === "false") return false;
-  if (
-    process.env.NODE_ENV === "development" &&
-    process.env.NEXT_PUBLIC_META_PIXEL_ENABLED !== "true"
-  ) {
-    return false;
-  }
+  if (isMetaMeasurementModeOff()) return false;
+  if (process.env.NODE_ENV !== "production") return false;
   return Boolean(getPublicPixelId());
 }
 
-/** Returns true when server-side CAPI calls should be sent (token zorunlu). */
+/** Returns true when server-side CAPI calls should be sent (token + production ortamı). */
 export function isMetaCapiEnabled(): boolean {
   if (process.env.META_CAPI_ENABLED === "false") return false;
-  if (process.env.NODE_ENV === "development" && process.env.META_CAPI_ENABLED !== "true") {
-    return false;
-  }
+  if (isMetaMeasurementModeOff()) return false;
+  if (process.env.NODE_ENV !== "production") return false;
   return Boolean(
     getServerPixelId() && process.env.META_CAPI_ACCESS_TOKEN?.trim()
   );
@@ -109,6 +115,7 @@ export function getMetaApiVersion(): string {
   return process.env.META_API_VERSION?.trim() || META_DEFAULT_API_VERSION;
 }
 
+/** @deprecated Sunucu gönderimleri için `resolveMetaTestEventCodeForSend` kullanın. */
 export function getMetaTestEventCode(): string | null {
   const code = process.env.META_TEST_EVENT_CODE?.trim();
   return code || null;

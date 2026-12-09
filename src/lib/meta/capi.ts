@@ -1,12 +1,24 @@
 import { createHash } from "node:crypto";
 import {
   getMetaApiVersion,
-  getMetaTestEventCode,
   getServerPixelId,
   isMetaCapiEnabled,
   META_GRAPH_API_BASE,
   type MetaEventName,
 } from "./constants";
+import { sanitizeMetaClientIp } from "./meta-client-ip";
+import {
+  normalizeMetaCity,
+  normalizeMetaCountry,
+  normalizeMetaEmail,
+  normalizeMetaName,
+  normalizeMetaPhone,
+} from "./meta-customer-data-normalize";
+import {
+  evaluateServerMetaMeasurementDelivery,
+  resolveMetaTestEventCodeForSend,
+  type MetaMeasurementDeliveryContext,
+} from "./measurement-environment";
 
 /** Ensures this module is never bundled for the browser. */
 function assertServerSide(): void {
@@ -50,6 +62,7 @@ export type SendMetaCapiEventInput = {
   actionSource?: "website" | "email" | "app" | "phone_call" | "chat" | "physical_store" | "system_generated" | "other";
   userData?: MetaCapiUserDataInput;
   customData?: MetaCapiCustomData;
+  deliveryContext?: MetaMeasurementDeliveryContext;
 };
 
 export type SendMetaCapiEventResult = {
@@ -60,64 +73,70 @@ export type SendMetaCapiEventResult = {
   error?: string;
 };
 
-function normalizeEmail(value: string): string {
-  return value.trim().toLowerCase();
-}
-
-function normalizePhone(value: string): string {
-  return value.replace(/\D/g, "");
-}
-
-function normalizeName(value: string): string {
-  return value.trim().toLowerCase();
-}
-
-function normalizeGeneric(value: string): string {
-  return value.trim().toLowerCase();
-}
-
 function hashSha256(value: string): string {
   return createHash("sha256").update(value).digest("hex");
 }
 
-function hashIfPresent(value: string | null | undefined, normalizer: (v: string) => string): string[] | undefined {
+function hashIfPresent(
+  value: string | null | undefined,
+  normalizer: (v: string) => string | null
+): string[] | undefined {
   if (!value?.trim()) return undefined;
-  return [hashSha256(normalizer(value))];
+  const normalized = normalizer(value);
+  if (!normalized) return undefined;
+  return [hashSha256(normalized)];
 }
 
 /** Hashes user data per Meta CAPI requirements (SHA-256 after normalization). */
 export function hashMetaUserData(input: MetaCapiUserDataInput): Record<string, string | string[]> {
   const hashed: Record<string, string | string[]> = {};
 
-  const em = hashIfPresent(input.email, normalizeEmail);
+  const em = hashIfPresent(input.email, (v) => normalizeMetaEmail(v));
   if (em) hashed.em = em;
 
-  const ph = hashIfPresent(input.phone, normalizePhone);
+  const ph = hashIfPresent(input.phone, (v) => normalizeMetaPhone(v));
   if (ph) hashed.ph = ph;
 
-  const fn = hashIfPresent(input.firstName, normalizeName);
+  const fn = hashIfPresent(input.firstName, (v) => normalizeMetaName(v));
   if (fn) hashed.fn = fn;
 
-  const ln = hashIfPresent(input.lastName, normalizeName);
+  const ln = hashIfPresent(input.lastName, (v) => normalizeMetaName(v));
   if (ln) hashed.ln = ln;
 
-  const ct = hashIfPresent(input.city, normalizeGeneric);
+  const ct = hashIfPresent(input.city, (v) => normalizeMetaCity(v));
   if (ct) hashed.ct = ct;
 
-  const st = hashIfPresent(input.state, normalizeGeneric);
+  const st = hashIfPresent(input.state, (v) => normalizeMetaName(v));
   if (st) hashed.st = st;
 
-  const zp = hashIfPresent(input.zip, normalizeGeneric);
+  const zp = hashIfPresent(input.zip, (v) => {
+    const z = v.trim().toLowerCase().replace(/\s+/g, "");
+    return z.length > 0 ? z : null;
+  });
   if (zp) hashed.zp = zp;
 
-  const country = hashIfPresent(input.country, normalizeGeneric);
+  const country = hashIfPresent(input.country ?? "tr", (v) => normalizeMetaCountry(v));
   if (country) hashed.country = country;
 
-  const externalId = hashIfPresent(input.externalId, normalizeGeneric);
+  const externalId = hashIfPresent(input.externalId, (v) => {
+    const id = v.trim().toLowerCase();
+    return id.length > 0 ? id : null;
+  });
   if (externalId) hashed.external_id = externalId;
 
   if (input.clientIpAddress?.trim()) {
-    hashed.client_ip_address = input.clientIpAddress.trim();
+    const ipResult = sanitizeMetaClientIp(input.clientIpAddress);
+    if (ipResult.ok) {
+      hashed.client_ip_address = ipResult.ip;
+    } else {
+      console.warn(
+        JSON.stringify({
+          scope: "meta-capi",
+          event: "client_ip_omitted",
+          reason: ipResult.reason,
+        })
+      );
+    }
   }
   if (input.clientUserAgent?.trim()) {
     hashed.client_user_agent = input.clientUserAgent.trim();
@@ -157,7 +176,6 @@ type MetaGraphEventsResponseSummary = {
   messages?: unknown;
 };
 
-/** Yalnızca teşhis için güvenli alanlar — PII / token içermez. */
 function summarizeMetaGraphEventsResponse(
   responseJson: unknown
 ): MetaGraphEventsResponseSummary {
@@ -210,6 +228,28 @@ export async function sendMetaCapiEvent(
 ): Promise<SendMetaCapiEventResult> {
   assertServerSide();
 
+  const delivery = evaluateServerMetaMeasurementDelivery({
+    requestHost: input.deliveryContext?.requestHost,
+    eventSourceUrl: input.eventSourceUrl ?? input.deliveryContext?.eventSourceUrl,
+  });
+
+  if (!delivery.allowed) {
+    console.info(
+      JSON.stringify({
+        scope: "meta-capi",
+        event: "delivery_blocked",
+        reason: delivery.reason,
+        eventName: input.eventName,
+        eventId: input.eventId,
+      })
+    );
+    return {
+      ok: true,
+      skipped: true,
+      reason: delivery.reason ?? "measurement_blocked",
+    };
+  }
+
   if (!isMetaCapiEnabled()) {
     console.info("[meta-capi] Skipped (disabled or missing credentials)", {
       eventName: input.eventName,
@@ -260,7 +300,7 @@ export async function sendMetaCapiEvent(
     data: [eventPayload],
   };
 
-  const testEventCode = getMetaTestEventCode();
+  const testEventCode = resolveMetaTestEventCodeForSend();
   if (testEventCode) {
     body.test_event_code = testEventCode;
   }

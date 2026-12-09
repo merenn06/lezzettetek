@@ -310,13 +310,25 @@ export async function POST(req: Request) {
     try {
       const saveResult = await saveOrderAttributionWithTimeout(orderId, attribution);
       if (!saveResult.ok) {
-        console.warn("[orders-api] attribution save incomplete", {
-          orderId,
-          timedOut: saveResult.timedOut === true,
-        });
+        console.warn(
+          JSON.stringify({
+            scope: "meta-attribution",
+            event: "attribution_save_failed",
+            orderId,
+            reason: saveResult.timedOut ? "timeout" : "persist_error",
+            attempts: saveResult.attempts ?? null,
+          })
+        );
       }
     } catch {
-      console.warn("[orders-api] attribution save threw", { orderId });
+      console.warn(
+        JSON.stringify({
+          scope: "meta-attribution",
+          event: "attribution_save_failed",
+          orderId,
+          reason: "unexpected_error",
+        })
+      );
     }
 
     const isCashOnDelivery =

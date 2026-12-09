@@ -5,6 +5,7 @@ import {
   type MetaEventName,
 } from "./constants";
 import { hasMetaAdvertisingConsent } from "./consent";
+import { isBrowserMetaMeasurementHostAllowed } from "./measurement-environment";
 
 declare global {
   interface Window {
@@ -57,6 +58,9 @@ export function shouldRunMetaPixel(pathname?: string): boolean {
   if (!isMetaPixelEnabled()) return false;
   if (pathname && isAdminPath(pathname)) return false;
   if (typeof window !== "undefined" && !hasMetaAdvertisingConsent()) return false;
+  if (typeof window !== "undefined" && !isBrowserMetaMeasurementHostAllowed()) {
+    return false;
+  }
   return Boolean(getPublicPixelId());
 }
 

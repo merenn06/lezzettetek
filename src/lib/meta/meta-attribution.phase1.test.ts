@@ -61,6 +61,25 @@ describe("Meta attribution phase 1", () => {
     assert.ok(Array.isArray(hashed.em));
   });
 
+  it("hashMetaUserData omits invalid phone and private IP", () => {
+    const hashed = hashMetaUserData({
+      phone: "12",
+      clientIpAddress: "127.0.0.1",
+      email: "a@b.com",
+    });
+    assert.equal(hashed.ph, undefined);
+    assert.equal(hashed.client_ip_address, undefined);
+    assert.ok(Array.isArray(hashed.em));
+  });
+
+  it("hashMetaUserData normalizes TR phone before hash", () => {
+    const hashed = hashMetaUserData({
+      phone: "+90 532 111 22 33",
+    });
+    assert.ok(Array.isArray(hashed.ph));
+    assert.equal(hashed.ph?.length, 1);
+  });
+
   it("sanitizeEventSourceUrl strips fbclid and utm params", () => {
     const clean = sanitizeEventSourceUrl(
       "https://www.tek-lezzet.com/checkout?utm_source=meta&fbclid=abc&order=1"

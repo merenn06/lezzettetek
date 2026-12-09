@@ -1,5 +1,6 @@
 import { sendMetaCapiEvent, type MetaCapiCustomData } from "./capi";
 import { META_EVENT_NAMES, type MetaEventName } from "./constants";
+import type { MetaMeasurementDeliveryContext } from "./measurement-environment";
 
 export const BROWSER_CAPI_EVENT_NAMES = [
   META_EVENT_NAMES.PAGE_VIEW,
@@ -27,6 +28,7 @@ export type SendBrowserEventCapiInput = {
   clientUserAgent?: string;
   fbp?: string;
   fbc?: string;
+  deliveryContext?: MetaMeasurementDeliveryContext;
 };
 
 /** Sends a browser-originated event to Meta CAPI. Never throws. */
@@ -39,6 +41,7 @@ export async function sendBrowserEventCapi(
       eventId: input.eventId,
       eventSourceUrl: input.eventSourceUrl,
       actionSource: "website",
+      deliveryContext: input.deliveryContext,
       userData: {
         clientIpAddress: input.clientIpAddress ?? null,
         clientUserAgent: input.clientUserAgent ?? null,

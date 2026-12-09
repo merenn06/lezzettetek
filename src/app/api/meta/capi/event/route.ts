@@ -185,6 +185,10 @@ export async function POST(request: Request) {
 
     const customData = sanitizeCustomData(body.customData);
     const { fbp, fbc } = getMetaCookiesFromRequest(request);
+    const requestHost =
+      request.headers.get("x-forwarded-host") ||
+      request.headers.get("host") ||
+      undefined;
 
     await sendBrowserEventCapi({
       eventName: body.eventName,
@@ -195,6 +199,10 @@ export async function POST(request: Request) {
       clientUserAgent: request.headers.get("user-agent") || undefined,
       fbp,
       fbc,
+      deliveryContext: {
+        requestHost,
+        eventSourceUrl,
+      },
     });
 
     return NextResponse.json({ ok: true });

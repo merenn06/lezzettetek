@@ -128,7 +128,6 @@ export async function sendMetaPurchaseCapi(
         firstName,
         lastName,
         city: order.city || null,
-        state: order.district || null,
         country: "tr",
         clientIpAddress: options.clientIpAddress || null,
         clientUserAgent: options.clientUserAgent || null,

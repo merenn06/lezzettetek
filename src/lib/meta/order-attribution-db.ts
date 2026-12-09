@@ -8,6 +8,10 @@ import {
   type PurchaseCapiClaimState,
   SAVE_ORDER_ATTRIBUTION_TIMEOUT_MS,
 } from "./purchase-capi-claim";
+import { logMetaAttributionTelemetry } from "./meta-attribution-telemetry";
+
+const ATTRIBUTION_SAVE_MAX_ATTEMPTS = 3;
+const ATTRIBUTION_SAVE_RETRY_DELAY_MS = 40;
 
 export type StoredOrderAttribution = OrderAttributionSnapshot & {
   orderId: string;
@@ -52,45 +56,72 @@ function mapRow(row: AttributionRow): StoredOrderAttribution {
   };
 }
 
+function buildAttributionUpsertRow(
+  orderId: string,
+  snapshot: OrderAttributionSnapshot
+): Record<string, unknown> {
+  const expiresAt = snapshot.consentGranted ? getAttributionRetentionExpiresAt() : null;
+
+  return {
+    order_id: orderId,
+    consent_granted: snapshot.consentGranted,
+    meta_fbp: snapshot.consentGranted ? snapshot.fbp ?? null : null,
+    meta_fbc: snapshot.consentGranted ? snapshot.fbc ?? null : null,
+    meta_event_source_url: snapshot.consentGranted ? snapshot.eventSourceUrl ?? null : null,
+    meta_client_ip: snapshot.consentGranted ? snapshot.clientIp ?? null : null,
+    meta_client_user_agent: snapshot.consentGranted ? snapshot.clientUserAgent ?? null : null,
+    expires_at: expiresAt,
+    updated_at: new Date().toISOString(),
+  };
+}
+
 export async function saveOrderAttribution(
   orderId: string,
   snapshot: OrderAttributionSnapshot
-): Promise<{ ok: boolean }> {
+): Promise<{ ok: boolean; skipped?: boolean }> {
   if (!supabase) {
-    console.warn("[order-attribution] save skipped: no supabase client");
     return { ok: false };
   }
 
   try {
-    const expiresAt = snapshot.consentGranted ? getAttributionRetentionExpiresAt() : null;
+    const { data: existing } = await supabase
+      .from("order_meta_attribution")
+      .select(
+        "order_id, purchase_capi_sent_at, purchase_capi_claimed_until, consent_granted, expires_at"
+      )
+      .eq("order_id", orderId)
+      .maybeSingle();
 
-    const payload = {
-      order_id: orderId,
-      consent_granted: snapshot.consentGranted,
-      meta_fbp: snapshot.consentGranted ? snapshot.fbp ?? null : null,
-      meta_fbc: snapshot.consentGranted ? snapshot.fbc ?? null : null,
-      meta_event_source_url: snapshot.consentGranted ? snapshot.eventSourceUrl ?? null : null,
-      meta_client_ip: snapshot.consentGranted ? snapshot.clientIp ?? null : null,
-      meta_client_user_agent: snapshot.consentGranted ? snapshot.clientUserAgent ?? null : null,
-      expires_at: expiresAt,
-      updated_at: new Date().toISOString(),
-    };
-
-    const { error } = await supabase.from("order_meta_attribution").upsert(payload, {
-      onConflict: "order_id",
-    });
-
-    if (error) {
-      console.warn("[order-attribution] save failed", {
-        orderId,
-        code: error.code,
-      });
-      return { ok: false };
+    if (existing?.purchase_capi_sent_at) {
+      return { ok: true, skipped: true };
     }
 
+    const row = buildAttributionUpsertRow(orderId, snapshot);
+
+    if (!existing) {
+      const { error } = await supabase.from("order_meta_attribution").insert(row);
+      if (error) return { ok: false };
+      return { ok: true };
+    }
+
+    const { error } = await supabase
+      .from("order_meta_attribution")
+      .update({
+        consent_granted: row.consent_granted,
+        meta_fbp: row.meta_fbp,
+        meta_fbc: row.meta_fbc,
+        meta_event_source_url: row.meta_event_source_url,
+        meta_client_ip: row.meta_client_ip,
+        meta_client_user_agent: row.meta_client_user_agent,
+        expires_at: row.expires_at,
+        updated_at: row.updated_at,
+      })
+      .eq("order_id", orderId)
+      .is("purchase_capi_sent_at", null);
+
+    if (error) return { ok: false };
     return { ok: true };
   } catch {
-    console.warn("[order-attribution] save unexpected error", { orderId });
     return { ok: false };
   }
 }
@@ -98,24 +129,81 @@ export async function saveOrderAttribution(
 /**
  * Awaited save with bounded wait; never throws.
  */
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 export async function saveOrderAttributionWithTimeout(
   orderId: string,
   snapshot: OrderAttributionSnapshot,
   timeoutMs = SAVE_ORDER_ATTRIBUTION_TIMEOUT_MS
-): Promise<{ ok: boolean; timedOut?: boolean }> {
+): Promise<{ ok: boolean; timedOut?: boolean; attempts?: number }> {
+  const totalBudgetMs = timeoutMs;
+  const deadline = Date.now() + totalBudgetMs;
+
   try {
-    let timedOut = false;
-    const result = await Promise.race([
-      saveOrderAttribution(orderId, snapshot),
-      new Promise<{ ok: boolean }>((resolve) => {
-        setTimeout(() => {
-          timedOut = true;
-          resolve({ ok: false });
-        }, timeoutMs);
-      }),
-    ]);
-    return { ...result, timedOut };
+    for (let attempt = 1; attempt <= ATTRIBUTION_SAVE_MAX_ATTEMPTS; attempt++) {
+      const remainingMs = deadline - Date.now();
+      if (remainingMs <= 0) {
+        logMetaAttributionTelemetry({
+          event: "attribution_save_failed",
+          orderId,
+          reason: "timeout",
+          attempt: attempt - 1 || 1,
+          timedOut: true,
+        });
+        return { ok: false, timedOut: true, attempts: Math.max(1, attempt - 1) };
+      }
+
+      let timedOut = false;
+      const attemptTimeoutMs = remainingMs;
+      const result = await Promise.race([
+        saveOrderAttribution(orderId, snapshot),
+        new Promise<{ ok: boolean }>((resolve) => {
+          setTimeout(() => {
+            timedOut = true;
+            resolve({ ok: false });
+          }, attemptTimeoutMs);
+        }),
+      ]);
+
+      if (result.ok) {
+        return { ok: true, attempts: attempt, timedOut: timedOut || undefined };
+      }
+
+      if (attempt < ATTRIBUTION_SAVE_MAX_ATTEMPTS && deadline - Date.now() > 0) {
+        logMetaAttributionTelemetry({
+          event: "attribution_save_retry",
+          orderId,
+          attempt: attempt + 1,
+          timedOut,
+        });
+        const delayMs = Math.min(
+          ATTRIBUTION_SAVE_RETRY_DELAY_MS * attempt,
+          Math.max(0, deadline - Date.now())
+        );
+        if (delayMs > 0) {
+          await sleep(delayMs);
+        }
+      } else {
+        logMetaAttributionTelemetry({
+          event: "attribution_save_failed",
+          orderId,
+          reason: timedOut ? "timeout" : "persist_error",
+          attempt,
+          timedOut,
+        });
+        return { ok: false, timedOut, attempts: attempt };
+      }
+    }
+
+    return { ok: false, attempts: ATTRIBUTION_SAVE_MAX_ATTEMPTS };
   } catch {
+    logMetaAttributionTelemetry({
+      event: "attribution_save_failed",
+      orderId,
+      reason: "unexpected_error",
+    });
     return { ok: false };
   }
 }

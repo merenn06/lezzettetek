@@ -9,7 +9,7 @@ import {
   storedToCapiSnapshot,
   tryClaimPurchaseCapiSend,
 } from "./order-attribution-db";
-
+import { logMetaAttributionTelemetry } from "./meta-attribution-telemetry";
 export type SendOrderPurchaseCapiParams = {
   order: MetaPurchaseOrderInput;
   items: MetaPurchaseItemInput[];
@@ -55,15 +55,53 @@ export async function sendOrderPurchaseCapi(
       return;
     }
 
-    if (claim === "locked" || claim === "consent_denied" || claim === "expired") {
+    if (claim === "consent_denied") {
+      logMetaAttributionTelemetry({
+        event: "purchase_capi_skipped",
+        orderId,
+        reason: "consent_denied",
+        claimState: claim,
+      });
+      return;
+    }
+
+    if (claim === "expired") {
+      logMetaAttributionTelemetry({
+        event: "purchase_capi_skipped",
+        orderId,
+        reason: "expired",
+        claimState: claim,
+      });
+      return;
+    }
+
+    if (claim === "locked") {
+      logMetaAttributionTelemetry({
+        event: "purchase_capi_skipped",
+        orderId,
+        reason: "locked",
+        claimState: claim,
+      });
       return;
     }
 
     if (claim === "no_row" && requireDbClaim) {
+      logMetaAttributionTelemetry({
+        event: "purchase_capi_skipped",
+        orderId,
+        reason: "no_row",
+        claimState: claim,
+      });
       return;
     }
 
     if (claim === "error" && requireDbClaim) {
+      logMetaAttributionTelemetry({
+        event: "purchase_capi_skipped",
+        orderId,
+        reason: "claim_error",
+        claimState: claim,
+      });
       return;
     }
 
