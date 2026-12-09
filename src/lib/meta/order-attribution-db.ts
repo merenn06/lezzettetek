@@ -4,6 +4,7 @@ import { getAttributionRetentionExpiresAt } from "./order-attribution";
 import { attributionSnapshotUsableForCapi, isAttributionExpired } from "./attribution-expiry";
 import {
   buildClaimExpiresAt,
+  isClaimLockExpired,
   type PurchaseCapiClaimResult,
   type PurchaseCapiClaimState,
   SAVE_ORDER_ATTRIBUTION_TIMEOUT_MS,
@@ -56,6 +57,22 @@ function mapRow(row: AttributionRow): StoredOrderAttribution {
   };
 }
 
+export function shouldSkipAttributionPersist(existing: {
+  purchase_capi_sent_at?: string | null;
+  purchase_capi_claimed_until?: string | null;
+} | null): boolean {
+  if (existing?.purchase_capi_sent_at) {
+    return true;
+  }
+  if (
+    existing?.purchase_capi_claimed_until &&
+    !isClaimLockExpired(existing.purchase_capi_claimed_until)
+  ) {
+    return true;
+  }
+  return false;
+}
+
 function buildAttributionUpsertRow(
   orderId: string,
   snapshot: OrderAttributionSnapshot
@@ -92,7 +109,7 @@ export async function saveOrderAttribution(
       .eq("order_id", orderId)
       .maybeSingle();
 
-    if (existing?.purchase_capi_sent_at) {
+    if (shouldSkipAttributionPersist(existing)) {
       return { ok: true, skipped: true };
     }
 

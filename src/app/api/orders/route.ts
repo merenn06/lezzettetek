@@ -342,6 +342,8 @@ export async function POST(req: Request) {
         .single();
 
       await sendOrderPurchaseCapi({
+        measurementRequestHost:
+          req.headers.get("x-forwarded-host") || req.headers.get("host") || undefined,
         order: {
           id: orderId,
           total_price: createdOrder?.total_price ?? totalPrice,

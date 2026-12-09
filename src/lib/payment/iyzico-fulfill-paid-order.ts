@@ -24,9 +24,14 @@ export type IyzicoFulfillPaidOrderResult = {
 /**
  * Başarılı iyzico ödemesi sonrası yan etkiler (idempotent claim'ler ile güvenli tekrar).
  */
+export type FulfillIyzicoPaidOrderOptions = {
+  measurementRequestHost?: string | null;
+};
+
 export async function fulfillIyzicoPaidOrder(
   sb: SupabaseClient,
-  orderId: string
+  orderId: string,
+  options: FulfillIyzicoPaidOrderOptions = {}
 ): Promise<IyzicoFulfillPaidOrderResult> {
   const steps: IyzicoFulfillPaidOrderResult['steps'] = {};
 
@@ -47,6 +52,7 @@ export async function fulfillIyzicoPaidOrder(
   try {
     const purchaseAnalytics = await fetchOrderPurchaseAnalyticsLines(orderId);
     await sendOrderPurchaseCapi({
+      measurementRequestHost: options.measurementRequestHost,
       order: purchaseOrder ?? { id: orderId },
       items: purchaseAnalytics?.metaItems ?? [],
       snapshot: null,

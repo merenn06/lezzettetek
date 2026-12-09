@@ -6,6 +6,7 @@ import {
 } from '@/lib/payment/iyzico-callback-guards';
 import { reconcileIyzicoPaidOrder } from '@/lib/payment/iyzico-reconcile-paid-order';
 import { fulfillIyzicoPaidOrder } from '@/lib/payment/iyzico-fulfill-paid-order';
+import { getConfiguredSiteHostname } from '@/lib/meta/measurement-environment';
 import {
   computeIyzicoCheckoutTotals,
   iyzicoTotalMatchesStoredOrder,
@@ -56,7 +57,9 @@ export async function recoverStuckIyzicoPaidOrder(
   }
 
   if (order.status === 'paid' || order.payment_status === 'paid') {
-    const fulfill = await fulfillIyzicoPaidOrder(sb, orderId);
+    const fulfill = await fulfillIyzicoPaidOrder(sb, orderId, {
+      measurementRequestHost: getConfiguredSiteHostname(),
+    });
     return {
       ok: fulfill.ok,
       phase: 'already_paid',
@@ -164,7 +167,9 @@ export async function recoverStuckIyzicoPaidOrder(
     };
   }
 
-  const fulfill = await fulfillIyzicoPaidOrder(sb, orderId);
+  const fulfill = await fulfillIyzicoPaidOrder(sb, orderId, {
+    measurementRequestHost: getConfiguredSiteHostname(),
+  });
   return {
     ok: fulfill.ok,
     phase: reconciled.alreadyPaid ? 'already_paid' : 'fulfilled',

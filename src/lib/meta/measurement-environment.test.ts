@@ -44,7 +44,9 @@ describe("evaluateServerMetaMeasurementDelivery", () => {
     process.env.NODE_ENV = "production";
     process.env.NEXT_PUBLIC_SITE_URL = "https://www.tek-lezzet.com";
     process.env.META_MEASUREMENT_MODE = "production";
-    const res = evaluateServerMetaMeasurementDelivery();
+    const res = evaluateServerMetaMeasurementDelivery({
+      requestHost: "www.lezzettetek.com",
+    });
     assert.equal(res.allowed, false);
     assert.equal(res.reason, "site_url_not_allowlisted");
   });
@@ -56,6 +58,26 @@ describe("evaluateServerMetaMeasurementDelivery", () => {
     const res = evaluateServerMetaMeasurementDelivery();
     assert.equal(res.allowed, false);
     assert.equal(res.reason, "staging_mode");
+  });
+
+  it("requestHost yoksa engellenir (localhost prod env kopyası)", () => {
+    process.env.NODE_ENV = "production";
+    process.env.NEXT_PUBLIC_SITE_URL = "https://www.lezzettetek.com";
+    process.env.META_MEASUREMENT_MODE = "production";
+    const res = evaluateServerMetaMeasurementDelivery();
+    assert.equal(res.allowed, false);
+    assert.equal(res.reason, "request_host_required");
+  });
+
+  it("requestHost localhost ise engellenir", () => {
+    process.env.NODE_ENV = "production";
+    process.env.NEXT_PUBLIC_SITE_URL = "https://www.lezzettetek.com";
+    process.env.META_MEASUREMENT_MODE = "production";
+    const res = evaluateServerMetaMeasurementDelivery({
+      requestHost: "localhost:3000",
+    });
+    assert.equal(res.allowed, false);
+    assert.equal(res.reason, "local_runtime_with_production_env");
   });
 
   it("META_MEASUREMENT_MODE=off allowlist bypass ile bile engellenir", () => {

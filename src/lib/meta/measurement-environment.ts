@@ -21,6 +21,7 @@ export type MetaMeasurementBlockReason =
   | "staging_mode"
   | "site_url_not_allowlisted"
   | "request_host_not_allowlisted"
+  | "request_host_required"
   | "local_runtime_with_production_env"
   | "browser_host_not_allowlisted";
 
@@ -90,6 +91,16 @@ export function evaluateServerMetaMeasurementDelivery(
     return { allowed: false, reason: "local_runtime_with_production_env" };
   }
 
+  const requestHost = normalizeRequestHost(context.requestHost);
+
+  if (!requestHost) {
+    return { allowed: false, reason: "request_host_required" };
+  }
+
+  if (isLocalHostname(requestHost)) {
+    return { allowed: false, reason: "local_runtime_with_production_env" };
+  }
+
   if (process.env.META_MEASUREMENT_ALLOWLIST_ENABLED === "false") {
     return { allowed: true };
   }
@@ -100,9 +111,7 @@ export function evaluateServerMetaMeasurementDelivery(
     return { allowed: false, reason: "site_url_not_allowlisted" };
   }
 
-  const requestHost = normalizeRequestHost(context.requestHost);
-
-  if (requestHost && !isHostnameAllowedForProductionMeasurement(requestHost, allowlist)) {
+  if (!isHostnameAllowedForProductionMeasurement(requestHost, allowlist)) {
     return { allowed: false, reason: "request_host_not_allowlisted" };
   }
 

@@ -406,7 +406,10 @@ export async function POST(req: NextRequest): Promise<Response> {
 
       console.log(`[iyzico-callback] Order ${orderId} updated successfully as paid`);
 
-      const fulfill = await fulfillIyzicoPaidOrder(sb, orderId);
+      const fulfill = await fulfillIyzicoPaidOrder(sb, orderId, {
+        measurementRequestHost:
+          req.headers.get('x-forwarded-host') || req.headers.get('host') || undefined,
+      });
       if (!fulfill.ok) {
         console.warn('[iyzico-callback] fulfillment partial failure', fulfill.steps);
       }

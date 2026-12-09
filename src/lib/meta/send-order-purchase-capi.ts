@@ -10,6 +10,8 @@ import {
   tryClaimPurchaseCapiSend,
 } from "./order-attribution-db";
 import { logMetaAttributionTelemetry } from "./meta-attribution-telemetry";
+import type { MetaMeasurementDeliveryContext } from "./measurement-environment";
+
 export type SendOrderPurchaseCapiParams = {
   order: MetaPurchaseOrderInput;
   items: MetaPurchaseItemInput[];
@@ -17,6 +19,8 @@ export type SendOrderPurchaseCapiParams = {
   snapshot: OrderAttributionSnapshot | null | undefined;
   /** iyzico callback: atomik claim zorunlu */
   requireDbClaim?: boolean;
+  /** HTTP Host / x-forwarded-host — ölçüm allowlist için zorunlu (gateway arkası). */
+  measurementRequestHost?: string | null;
 };
 
 function resolveEventSourceUrl(
@@ -34,7 +38,13 @@ function resolveEventSourceUrl(
 export async function sendOrderPurchaseCapi(
   params: SendOrderPurchaseCapiParams
 ): Promise<void> {
-  const { order, items, snapshot: fallbackSnapshot, requireDbClaim = false } = params;
+  const {
+    order,
+    items,
+    snapshot: fallbackSnapshot,
+    requireDbClaim = false,
+    measurementRequestHost,
+  } = params;
   const orderId = order.id;
   if (!orderId) return;
 
@@ -113,12 +123,18 @@ export async function sendOrderPurchaseCapi(
       ownedClaimUntil = claimUntil;
     }
 
+    const eventSourceUrl = resolveEventSourceUrl(effectiveSnapshot!, orderId);
+    const deliveryContext: MetaMeasurementDeliveryContext = {
+      requestHost: measurementRequestHost,
+      eventSourceUrl,
+    };
     const sent = await sendMetaPurchaseCapi(order, items, {
-      eventSourceUrl: resolveEventSourceUrl(effectiveSnapshot!, orderId),
+      eventSourceUrl,
       clientIpAddress: effectiveSnapshot!.clientIp,
       clientUserAgent: effectiveSnapshot!.clientUserAgent,
       fbc: effectiveSnapshot!.fbc,
       fbp: effectiveSnapshot!.fbp,
+      deliveryContext,
     });
 
     if (sent) {

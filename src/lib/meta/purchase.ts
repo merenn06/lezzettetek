@@ -1,6 +1,7 @@
 import { META_EVENT_NAMES } from "./constants";
 import { buildPurchaseEventId } from "./eventId";
 import type { MetaCapiCustomData } from "./capi";
+import type { MetaMeasurementDeliveryContext } from "./measurement-environment";
 
 export type MetaPurchaseOrderInput = {
   id: string;
@@ -36,6 +37,7 @@ export type SendMetaPurchaseCapiOptions = {
   clientUserAgent?: string;
   fbc?: string | null;
   fbp?: string | null;
+  deliveryContext?: MetaMeasurementDeliveryContext;
 };
 
 function parseTotalPrice(value: number | string | null | undefined): number {
@@ -122,6 +124,7 @@ export async function sendMetaPurchaseCapi(
       eventName: META_EVENT_NAMES.PURCHASE,
       eventId: eventData.eventId,
       eventSourceUrl: options.eventSourceUrl,
+      deliveryContext: options.deliveryContext,
       userData: {
         email: order.email || order.customer_email || null,
         phone: order.phone || null,
