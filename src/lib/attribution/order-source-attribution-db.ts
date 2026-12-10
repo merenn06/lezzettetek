@@ -1,17 +1,99 @@
 import { supabase } from "@/lib/supabaseClient";
 import type { OrderSourceAttributionRowInput } from "./capture-order-source-attribution";
 import { isOrderSourceAttributionAdminReadEnabled } from "./feature-flag";
+import {
+  isAbortError,
+  outcomeFromInsertError,
+  shouldSkipPersistFailedWhenRowExists,
+  type OrderSourceInsertOutcome,
+} from "./order-source-attribution-save-logic";
 import { isMissingOrderSourceAttributionRelationError } from "./postgrest-errors";
 
-export type SaveOrderSourceAttributionResult = {
-  ok: boolean;
-  skipped?: boolean;
-};
+export const ORDER_SOURCE_ATTRIBUTION_SAVE_TIMEOUT_MS = 800;
+
+export type SaveOrderSourceAttributionResult = OrderSourceInsertOutcome;
+
+type InsertResponse = { error: { code?: string; message?: string } | null };
+
+async function insertOrderSourceAttributionRow(
+  row: OrderSourceAttributionRowInput,
+  abortSignal?: AbortSignal
+): Promise<InsertResponse> {
+  if (!supabase) {
+    return { error: { code: "NO_CLIENT" } };
+  }
+
+  try {
+    let query = supabase.from("order_source_attribution").insert(row);
+    if (abortSignal) {
+      query = query.abortSignal(abortSignal);
+    }
+    const { error } = await query;
+    return { error };
+  } catch (err) {
+    if (abortSignal?.aborted || isAbortError(err, abortSignal?.aborted === true)) {
+      throw err;
+    }
+    return { error: { code: "INSERT_THROW", message: String(err) } };
+  }
+}
 
 /**
- * Tek deneme, idempotent insert. Sipariş akışını bekletmez (hafif DB yazımı).
+ * Tek deneme insert (timeout yok) — yalnızca persist_failed arka plan yolu.
  */
 export async function saveOrderSourceAttribution(
+  row: OrderSourceAttributionRowInput
+): Promise<SaveOrderSourceAttributionResult> {
+  try {
+    const { error } = await insertOrderSourceAttributionRow(row);
+    const outcome = outcomeFromInsertError(error);
+    if (!outcome.ok && error) {
+      console.warn(
+        JSON.stringify({
+          scope: "order-source-attribution",
+          event: "persist_failed",
+          orderId: row.order_id,
+          code: error.code,
+        })
+      );
+    }
+    return outcome;
+  } catch {
+    return { ok: false };
+  }
+}
+
+/**
+ * Checkout ana yolu: 800 ms + AbortSignal; süre aşımında istek iptal edilir.
+ */
+export async function saveOrderSourceAttributionWithTimeout(
+  row: OrderSourceAttributionRowInput,
+  timeoutMs: number = ORDER_SOURCE_ATTRIBUTION_SAVE_TIMEOUT_MS
+): Promise<SaveOrderSourceAttributionResult> {
+  if (!supabase) {
+    return { ok: false };
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const { error } = await insertOrderSourceAttributionRow(row, controller.signal);
+    return outcomeFromInsertError(error);
+  } catch (err) {
+    if (controller.signal.aborted || isAbortError(err, true)) {
+      return { ok: false, timedOut: true };
+    }
+    return { ok: false };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Satır yoksa persist_failed ekler; mevcut kayıt (gecikmiş başarılı insert) asla ezilmez.
+ */
+export async function saveOrderSourcePersistFailedRowIfAbsent(
   row: OrderSourceAttributionRowInput
 ): Promise<SaveOrderSourceAttributionResult> {
   if (!supabase) {
@@ -19,36 +101,39 @@ export async function saveOrderSourceAttribution(
   }
 
   try {
-    const { error } = await supabase.from("order_source_attribution").insert(row);
-    if (!error) {
-      return { ok: true };
+    const { data: existing, error: readError } = await supabase
+      .from("order_source_attribution")
+      .select("record_status")
+      .eq("order_id", row.order_id)
+      .maybeSingle();
+
+    if (readError) {
+      if (isMissingOrderSourceAttributionRelationError(readError)) {
+        return { ok: false };
+      }
+      return { ok: false };
     }
-    if (error.code === "23505") {
+
+    if (shouldSkipPersistFailedWhenRowExists(existing)) {
       return { ok: true, skipped: true };
     }
-    console.warn(
-      JSON.stringify({
-        scope: "order-source-attribution",
-        event: "persist_failed",
-        orderId: row.order_id,
-        code: error.code,
-      })
-    );
-    return { ok: false };
+
+    return saveOrderSourceAttribution({
+      ...row,
+      record_status: "persist_failed",
+      channel_primary: "unknown",
+      click_ids_expire_at: null,
+    });
   } catch {
     return { ok: false };
   }
 }
 
+/** @deprecated saveOrderSourcePersistFailedRowIfAbsent kullanın */
 export async function saveOrderSourcePersistFailedRow(
   row: OrderSourceAttributionRowInput
 ): Promise<SaveOrderSourceAttributionResult> {
-  return saveOrderSourceAttribution({
-    ...row,
-    record_status: "persist_failed",
-    channel_primary: "unknown",
-    click_ids_expire_at: null,
-  });
+  return saveOrderSourcePersistFailedRowIfAbsent(row);
 }
 
 export type OrderSourceAttributionAdminRow = Record<string, unknown>;

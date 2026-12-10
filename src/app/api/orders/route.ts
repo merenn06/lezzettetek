@@ -30,8 +30,8 @@ import { resolveOrderLinkUserId } from "@/lib/auth/customer-auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { captureOrderSourceAttributionForOrder } from "@/lib/attribution/capture-order-source-attribution";
 import {
-  saveOrderSourceAttribution,
-  saveOrderSourcePersistFailedRow,
+  saveOrderSourceAttributionWithTimeout,
+  saveOrderSourcePersistFailedRowIfAbsent,
 } from "@/lib/attribution/order-source-attribution-db";
 import { buildOrderSourcePersistFailedRow } from "@/lib/attribution/capture-order-source-attribution";
 import type { MarketingAttributionClientBundle } from "@/lib/attribution/touch-types";
@@ -332,7 +332,9 @@ export async function POST(req: Request) {
           ok: false as const,
         })),
         sourceRow
-          ? saveOrderSourceAttribution(sourceRow).catch(() => ({ ok: false as const }))
+          ? saveOrderSourceAttributionWithTimeout(sourceRow).catch(() => ({
+              ok: false as const,
+            }))
           : Promise.resolve({ ok: true as const }),
       ]);
 
@@ -353,9 +355,11 @@ export async function POST(req: Request) {
             scope: "order-source-attribution",
             event: "attribution_save_failed",
             orderId,
+            timedOut:
+              "timedOut" in sourceSaveResult && sourceSaveResult.timedOut === true,
           })
         );
-        void saveOrderSourcePersistFailedRow(
+        void saveOrderSourcePersistFailedRowIfAbsent(
           buildOrderSourcePersistFailedRow(orderId, sourceRow.consent_granted)
         ).catch(() => undefined);
       }

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { SAVE_ORDER_ATTRIBUTION_TIMEOUT_MS } from "@/lib/meta/purchase-capi-claim";
+import { ORDER_SOURCE_ATTRIBUTION_SAVE_TIMEOUT_MS } from "./order-source-attribution-db";
 
 describe("paralel attribution yazım süresi", () => {
   it("persist_failed ikinci insert checkout await zincirine eklenmez (void)", () => {
@@ -8,16 +9,22 @@ describe("paralel attribution yazım süresi", () => {
     assert.equal(checkoutContinuesImmediately, true);
   });
 
-  it("Promise.all wall time meta timeout'u aşmaz (kaynak insert anlık)", async () => {
+  it("Promise.all wall time meta ve kaynak timeout üst sınırı", async () => {
     const started = Date.now();
     await Promise.all([
       new Promise<void>((resolve) => {
         setTimeout(resolve, SAVE_ORDER_ATTRIBUTION_TIMEOUT_MS);
       }),
-      Promise.resolve(),
+      new Promise<void>((resolve) => {
+        setTimeout(resolve, ORDER_SOURCE_ATTRIBUTION_SAVE_TIMEOUT_MS);
+      }),
     ]);
     const elapsed = Date.now() - started;
-    assert.ok(elapsed < SAVE_ORDER_ATTRIBUTION_TIMEOUT_MS + 400);
-    assert.ok(elapsed >= SAVE_ORDER_ATTRIBUTION_TIMEOUT_MS - 50);
+    const wallBudget = Math.max(
+      SAVE_ORDER_ATTRIBUTION_TIMEOUT_MS,
+      ORDER_SOURCE_ATTRIBUTION_SAVE_TIMEOUT_MS
+    );
+    assert.ok(elapsed < wallBudget + 400);
+    assert.ok(elapsed >= wallBudget - 50);
   });
 });
