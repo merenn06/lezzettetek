@@ -10,6 +10,8 @@ describe('iyzico payable total alignment', () => {
   const liveOn: typeof PREVIEW_ONLINE_PAYMENT_DISCOUNT = {
     isEnabled: true,
     discountPercent: 3,
+    maxDiscountAmount: null,
+    minCartAmount: 0,
     liveActivated: true,
   };
 
@@ -45,7 +47,13 @@ describe('iyzico payable total alignment', () => {
         online_payment_discount_percent: 3,
         total_price: 1930.3,
       },
-      onlineSettings: { isEnabled: true, discountPercent: 5, liveActivated: true },
+      onlineSettings: {
+        isEnabled: true,
+        discountPercent: 5,
+        maxDiscountAmount: null,
+        minCartAmount: 0,
+        liveActivated: true,
+      },
     });
     const newRateOnly = computeIyzicoPayableTotal({
       productSubtotal,
@@ -54,7 +62,13 @@ describe('iyzico payable total alignment', () => {
         online_payment_discount_percent: null,
         total_price: 0,
       },
-      onlineSettings: { isEnabled: true, discountPercent: 5, liveActivated: true },
+      onlineSettings: {
+        isEnabled: true,
+        discountPercent: 5,
+        maxDiscountAmount: null,
+        minCartAmount: 0,
+        liveActivated: true,
+      },
     });
     assert.equal(withSnap, 1930.3);
     assert.ok(newRateOnly < withSnap);
@@ -65,6 +79,21 @@ describe('iyzico payable total alignment', () => {
     if (prevPublicPreview !== undefined) {
       process.env.NEXT_PUBLIC_ONLINE_PAYMENT_DISCOUNT_PREVIEW = prevPublicPreview;
     }
+  });
+
+  it('eski cap sipariş snapshot tutarı korunur (admin sınırsız olsa bile)', () => {
+    const total = computeIyzicoPayableTotal({
+      productSubtotal: 4995,
+      order: {
+        payment_method: 'iyzico',
+        online_payment_discount_percent: 3,
+        online_payment_discount_amount: 100,
+        total_price: 4895,
+      },
+      onlineSettings: liveOn,
+    });
+    assert.equal(total, 4895);
+    assert.equal(iyzicoTotalMatchesStoredOrder(4895, total), true);
   });
 
   it('mixed retail + custom box subtotals', () => {

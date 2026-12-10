@@ -298,12 +298,10 @@ export async function POST(req: Request) {
     } = await supabaseAuth.auth.getUser();
     const linkedUserId = resolveOrderLinkUserId(checkoutUser);
 
-    const { orderId, createdAt } = await createOrderWithItems(
-      orderData,
-      mappedItems,
-      resolvedBoxes,
-      linkedUserId
-    );
+    const { orderId, createdAt, totalPrice: createdTotalPrice } =
+      await createOrderWithItems(orderData, mappedItems, resolvedBoxes, linkedUserId, {
+        onlinePaymentDiscountSettings: onlineSettings,
+      });
 
     const clientEventSourceUrl =
       body && typeof body === "object" && typeof (body as CheckoutRequestBody).meta_event_source_url === "string"
@@ -419,6 +417,7 @@ export async function POST(req: Request) {
     const responseBody: Record<string, unknown> = {
       success: true,
       orderId,
+      totalPrice: createdTotalPrice,
       message: "Siparişiniz başarıyla oluşturuldu.",
     };
     responseBody.paymentAccessToken = createOrderPaymentAccessToken(

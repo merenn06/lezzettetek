@@ -13,7 +13,7 @@ export function isOnlinePaymentDiscountLocalPreview(): boolean {
 export const PREVIEW_ONLINE_PAYMENT_DISCOUNT: OnlinePaymentDiscountSettings = {
   isEnabled: true,
   discountPercent: 3,
-  maxDiscountAmount: 100,
+  maxDiscountAmount: null,
   minCartAmount: 0,
   liveActivated: true,
 };
@@ -22,7 +22,8 @@ export type PublicOnlinePaymentDiscountPayload = {
   success: boolean;
   active: boolean;
   percent: number;
-  maxAmount: number;
+  maxAmount: number | null;
+  unlimitedMax: boolean;
   minCartAmount: number;
   marketingLine: string;
   previewMode: boolean;
@@ -47,16 +48,18 @@ export function buildPublicOnlinePaymentDiscountPayload(
   const previewMode = isOnlinePaymentDiscountLocalPreview();
   const active = storefrontActive(settings);
   const percent = active ? settings.discountPercent : 0;
-  const maxAmount = active ? settings.maxDiscountAmount : 0;
+  const maxAmount = active ? settings.maxDiscountAmount : null;
+  const unlimitedMax = active && settings.maxDiscountAmount === null;
   return {
     success: true,
     active,
     percent,
     maxAmount,
+    unlimitedMax,
     minCartAmount: active ? settings.minCartAmount : 0,
     marketingLine:
       active && percent > 0
-        ? formatOnlinePaymentAdvantageLine(percent, maxAmount)
+        ? formatOnlinePaymentAdvantageLine(percent, settings.maxDiscountAmount)
         : '',
     previewMode,
   };

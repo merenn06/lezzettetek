@@ -147,8 +147,11 @@ export default function CheckoutPage() {
   const subtotal = getTotalPrice();
   const isCodPayment = formData.paymentMethod === 'kapida-odeme';
   const isIyzicoPayment = formData.paymentMethod === 'siteden-odeme';
-  const { marketingLine: onlineMarketingLine, active: onlinePromoActive } =
-    useOnlinePaymentDiscountConfig();
+  const {
+    marketingLine: onlineMarketingLine,
+    active: onlinePromoActive,
+    percent: onlinePromoPercent,
+  } = useOnlinePaymentDiscountConfig();
   const onlineDiscountParams = useOnlinePaymentDiscountParams();
   const orderTotals = computeOrderTotals({
     productSubtotal: subtotal,
@@ -503,18 +506,51 @@ export default function CheckoutPage() {
           throw new Error('Ödeme yetkisi oluşturulamadı. Lütfen tekrar deneyin.');
         }
 
+        const acknowledgedAtSubmit = total;
+        const serverOrderTotal = Number(orderResult.totalPrice);
+        if (
+          Number.isFinite(serverOrderTotal) &&
+          Math.abs(serverOrderTotal - acknowledgedAtSubmit) > 0.02
+        ) {
+          throw new Error(
+            `Sipariş tutarı güncellendi: ${formatPrice(serverOrderTotal)} ₺. Lütfen özet tutarını kontrol edip tekrar deneyin.`
+          );
+        }
+
+        const clientAcknowledgedTotal = Number.isFinite(serverOrderTotal)
+          ? serverOrderTotal
+          : acknowledgedAtSubmit;
+
         // Initialize iyzico payment
         const iyzicoResponse = await fetch('/api/payment/iyzico/initialize', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({ orderId, paymentAccessToken }),
+          body: JSON.stringify({
+            orderId,
+            paymentAccessToken,
+            clientAcknowledgedTotal,
+          }),
         });
 
         const iyzicoResult = await iyzicoResponse.json();
 
         if (!iyzicoResponse.ok || !iyzicoResult.ok) {
+          if (
+            iyzicoResponse.status === 409 &&
+            (iyzicoResult.code === 'ORDER_TOTAL_CHANGED' ||
+              iyzicoResult.code === 'CLIENT_TOTAL_MISMATCH')
+          ) {
+            const serverTotal = Number(iyzicoResult.serverTotal);
+            const suffix = Number.isFinite(serverTotal)
+              ? ` Güncel tutar: ${formatPrice(serverTotal)} ₺.`
+              : '';
+            throw new Error(
+              (iyzicoResult.error as string) ||
+                `Ödeme tutarı değişti.${suffix} Lütfen sayfayı yenileyip tekrar deneyin.`
+            );
+          }
           throw new Error(iyzicoResult.error || 'Ödeme formu oluşturulurken bir hata oluştu');
         }
 
@@ -1033,8 +1069,8 @@ export default function CheckoutPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-semibold text-[#242424]">Online Kartla Güvenli Ödeme</span>
                         {onlinePromoActive && onlineMarketingLine && (
-                          <span className="rounded-full bg-[#35452E] px-2 py-0.5 text-[11px] font-bold text-white">
-                            Online avantaj
+                          <span className="rounded-full bg-[#2d6a2e] px-2.5 py-0.5 text-[11px] font-bold text-white">
+                            %{Number.isInteger(onlinePromoPercent) ? onlinePromoPercent : onlinePromoPercent} online indirim
                           </span>
                         )}
                       </div>
@@ -1042,10 +1078,13 @@ export default function CheckoutPage() {
                         iyzico güvenli ödeme altyapısı ile kredi/banka kartınızdan ödeme yapın.
                       </p>
                       {formData.paymentMethod === 'siteden-odeme' &&
-                        onlinePaymentDiscountAmount > 0.005 && (
-                          <p className="mt-2 text-sm font-semibold text-[#35452E]">
-                            Bu ödeme yöntemiyle {formatPrice(onlinePaymentDiscountAmount)} ₺
-                            kazanırsınız.
+                        onlinePromoActive &&
+                        orderTotals.onlinePaymentDiscountPercent > 0 && (
+                          <p className="mt-2 text-sm font-semibold text-[#2d6a2e]">
+                            Online ödeme indirimi: −{formatPrice(onlinePaymentDiscountAmount)} ₺
+                            {onlinePaymentDiscountAmount > 0.005
+                              ? ` (ödenecek: ${formatPrice(total)} ₺)`
+                              : ''}
                           </p>
                         )}
                     </div>

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import FreeShippingProgressBar from '@/components/cart/FreeShippingProgressBar';
 import CartTotalsBreakdown from '@/components/cart/CartTotalsBreakdown';
 import CartWhatsAppSupport from '@/components/whatsapp/CartWhatsAppSupport';
+import OnlinePaymentDiscountNotice from '@/components/payment/OnlinePaymentDiscountNotice';
 
 type CartOrderSummaryPanelProps = {
   subtotal: number;
@@ -31,6 +32,14 @@ export default function CartOrderSummaryPanel({
   return (
     <div className={`rounded-lg bg-[#F7F3E8] p-4 md:p-5 ${className}`}>
       <h2 className="font-playfair text-xl font-semibold text-[#242424]">Sipariş Özeti</h2>
+
+      <div className="mt-4">
+        <OnlinePaymentDiscountNotice
+          productSubtotal={subtotal}
+          savingsAmount={onlineSavings}
+          showSavings
+        />
+      </div>
 
       {showFreeShippingBar && (
         <div className="mt-4">

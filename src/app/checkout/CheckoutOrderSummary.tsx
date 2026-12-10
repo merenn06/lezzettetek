@@ -141,6 +141,7 @@ export default function CheckoutOrderSummary({
             label={`Online ödeme indirimi (%${onlinePaymentDiscountPercent})`}
             value={`- ${formatPrice(onlinePaymentDiscountAmount)} ₺`}
             emphasize
+            accentGreen
           />
         )}
         {isCodPayment && codFee > 0 && (
@@ -283,15 +284,21 @@ function Row({
   label,
   value,
   emphasize,
+  accentGreen,
 }: {
   label: string;
   value: string;
   emphasize?: boolean;
+  accentGreen?: boolean;
 }) {
   return (
     <div className="flex items-center justify-between gap-2">
-      <span>{label}</span>
-      <span className={`font-semibold tabular-nums ${emphasize ? 'text-[#35452E]' : 'text-[#242424]'}`}>
+      <span className={accentGreen ? 'text-[#2d6a2e]' : undefined}>{label}</span>
+      <span
+        className={`font-semibold tabular-nums ${
+          accentGreen ? 'text-[#2d6a2e]' : emphasize ? 'text-[#35452E]' : 'text-[#242424]'
+        }`}
+      >
         {value}
       </span>
     </div>

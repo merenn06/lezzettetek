@@ -6,7 +6,8 @@ import {
 } from '@/lib/payment/online-discount-math';
 
 let cache: { at: number; value: OnlinePaymentDiscountSettings } | null = null;
-const CACHE_MS = 30_000;
+/** Kısa TTL — checkout ile sipariş oluşturma arasında ayar sapmasını sınırlar */
+const CACHE_MS = 3_000;
 
 export async function fetchOnlinePaymentDiscountSettings(): Promise<OnlinePaymentDiscountSettings> {
   const now = Date.now();
@@ -55,9 +56,7 @@ export async function fetchOnlinePaymentDiscountSettings(): Promise<OnlinePaymen
   const value: OnlinePaymentDiscountSettings = {
     isEnabled: data.is_enabled === true,
     discountPercent: Number(data.discount_percent ?? 3),
-    maxDiscountAmount: Number(
-      data.max_discount_amount ?? DEFAULT_ONLINE_PAYMENT_DISCOUNT.maxDiscountAmount
-    ),
+    maxDiscountAmount: parseMaxDiscountAmountFromDb(data.max_discount_amount),
     minCartAmount: Number(
       data.min_cart_amount ?? DEFAULT_ONLINE_PAYMENT_DISCOUNT.minCartAmount
     ),
@@ -69,4 +68,12 @@ export async function fetchOnlinePaymentDiscountSettings(): Promise<OnlinePaymen
 
 export function clearOnlinePaymentDiscountSettingsCache(): void {
   cache = null;
+}
+
+/** NULL = sınırsız; undefined = kolon gelmedi → varsayılan cap */
+export function parseMaxDiscountAmountFromDb(raw: unknown): number | null {
+  if (raw === null) return null;
+  if (raw === undefined) return DEFAULT_ONLINE_PAYMENT_DISCOUNT.maxDiscountAmount;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : DEFAULT_ONLINE_PAYMENT_DISCOUNT.maxDiscountAmount;
 }

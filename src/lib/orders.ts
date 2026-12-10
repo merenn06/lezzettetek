@@ -2,6 +2,8 @@ import { supabase } from '@/lib/supabaseClient';
 import { computeOrderTotals } from '@/lib/shipping/order-totals';
 import { resolveOnlinePaymentDiscountParams } from '@/lib/payment/online-discount-math';
 import { fetchOnlinePaymentDiscountSettings } from '@/lib/payment/online-discount-settings.server';
+import type { OnlinePaymentDiscountSettings } from '@/lib/payment/online-discount-math';
+import type { OrderTotals } from '@/lib/shipping/order-totals';
 import { CUSTOM_BOX_PLACEHOLDER_PRODUCT_ID } from '@/lib/custom-box/defaults';
 import type { ResolvedCustomBoxForOrder } from '@/lib/custom-box/resolve-order';
 import { commitCustomBoxStockForLines, restoreCustomBoxLineStock } from '@/lib/custom-box/stock';
@@ -303,12 +305,25 @@ async function persistCustomBoxesForOrder(
   }
 }
 
+export type CreateOrderWithItemsOptions = {
+  /** Aynı HTTP isteğinde tek indirim ayarı snapshot'ı (çift fetch önlenir) */
+  onlinePaymentDiscountSettings?: OnlinePaymentDiscountSettings;
+};
+
+export type CreateOrderWithItemsResult = {
+  orderId: string;
+  createdAt: string;
+  totalPrice: number;
+  totals: OrderTotals;
+};
+
 export async function createOrderWithItems(
   orderData: CreateOrderInput,
   items: OrderItemInput[],
   customBoxes: ResolvedCustomBoxForOrder[] = [],
-  linkedUserId: string | null = null
-): Promise<{ orderId: string; createdAt: string }> {
+  linkedUserId: string | null = null,
+  options: CreateOrderWithItemsOptions = {}
+): Promise<CreateOrderWithItemsResult> {
   if (!supabase) {
     throw new Error('Supabase client başlatılamadı. Env değişkenlerini kontrol et.');
   }
@@ -340,7 +355,9 @@ export async function createOrderWithItems(
   const subtotal = productSubtotal + customBoxSubtotal;
 
   const isCOD = orderData.payment_method === 'kapida' || orderData.payment_method === 'cod';
-  const onlineSettings = await fetchOnlinePaymentDiscountSettings();
+  const onlineSettings =
+    options.onlinePaymentDiscountSettings ??
+    (await fetchOnlinePaymentDiscountSettings());
   const onlineDiscount = resolveOnlinePaymentDiscountParams(
     orderData.payment_method,
     onlineSettings
@@ -494,7 +511,12 @@ export async function createOrderWithItems(
       ? (order as { created_at: string }).created_at
       : new Date().toISOString();
 
-  return { orderId, createdAt };
+  return {
+    orderId,
+    createdAt,
+    totalPrice: total_price,
+    totals,
+  };
 }
 
 

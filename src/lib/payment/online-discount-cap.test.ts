@@ -6,22 +6,30 @@ import {
   DEFAULT_ONLINE_PAYMENT_DISCOUNT,
   resolveOnlinePaymentDiscountPercent,
 } from './online-discount-math';
+import { COUPON_CODE } from '../coupons';
 
-const DISCOUNT = {
+/** Canlı kampanya varsayımı: %3, sınırsız üst sınır */
+const UNLIMITED_DISCOUNT = {
+  percent: 3,
+  maxAmount: null,
+  minCartAmount: 0,
+};
+
+const CAPPED_100 = {
   percent: 3,
   maxAmount: 100,
   minCartAmount: 0,
 };
 
-function iyzico(productSubtotal: number) {
+function iyzico(productSubtotal: number, discount = UNLIMITED_DISCOUNT) {
   return computeOrderTotals({
     productSubtotal,
     paymentMethod: 'iyzico',
-    onlinePaymentDiscount: DISCOUNT,
+    onlinePaymentDiscount: discount,
   });
 }
 
-describe('onaylanan online indirim matrisi', () => {
+describe('onaylanan online indirim matrisi (sınırsız cap)', () => {
   const cases: Array<{
     subtotal: number;
     discount: number;
@@ -33,7 +41,8 @@ describe('onaylanan online indirim matrisi', () => {
     { subtotal: 1500, discount: 45, shipping: 100, total: 1555 },
     { subtotal: 1990, discount: 59.7, shipping: 0, total: 1930.3 },
     { subtotal: 2795, discount: 83.85, shipping: 0, total: 2711.15 },
-    { subtotal: 4995, discount: 100, shipping: 0, total: 4895 },
+    { subtotal: 4995, discount: 149.85, shipping: 0, total: 4845.15 },
+    { subtotal: 10_000, discount: 300, shipping: 0, total: 9700 },
   ];
 
   for (const c of cases) {
@@ -46,15 +55,23 @@ describe('onaylanan online indirim matrisi', () => {
   }
 });
 
-describe('100 TL cap sınırı', () => {
-  it('3333,33 TL altında %3', () => {
-    const amt = calculateOnlinePaymentDiscountAmount(3333, 3, 100, 0);
-    assert.equal(amt, 99.99);
+describe('NULL cap = sınırsız; 0 cap = indirim yok', () => {
+  it('yüksek sepette tavan yok (NULL)', () => {
+    assert.equal(calculateOnlinePaymentDiscountAmount(50_000, 3, null, 0), 1500);
   });
 
-  it('3334 TL ve üzeri cap 100', () => {
+  it('100 TL cap eski davranış korunur', () => {
+    assert.equal(calculateOnlinePaymentDiscountAmount(4995, 3, 100, 0), 100);
     assert.equal(calculateOnlinePaymentDiscountAmount(3334, 3, 100, 0), 100);
-    assert.equal(calculateOnlinePaymentDiscountAmount(10000, 3, 100, 0), 100);
+  });
+
+  it('max 0 → indirim sıfır (anlam değişmedi)', () => {
+    assert.equal(calculateOnlinePaymentDiscountAmount(1990, 3, 0, 0), 0);
+    const t = iyzico(1990, CAPPED_100);
+    assert.equal(t.onlinePaymentDiscountAmount, 59.7);
+    const zeroCap = iyzico(1990, { percent: 3, maxAmount: 0, minCartAmount: 0 });
+    assert.equal(zeroCap.onlinePaymentDiscountAmount, 0);
+    assert.equal(zeroCap.total, 1990);
   });
 });
 
@@ -80,11 +97,37 @@ describe('boş sepet ve diğer ödeme yöntemleri', () => {
         productSubtotal: 4995,
         paymentMethod: method,
         isCod: method === 'kapida',
-        onlinePaymentDiscount: DISCOUNT,
+        onlinePaymentDiscount: UNLIMITED_DISCOUNT,
       });
       assert.equal(t.onlinePaymentDiscountAmount, 0);
       assert.equal(t.total, 4995);
     }
+  });
+
+  it('kapıda nakit/kart ayrı — online indirim 0', () => {
+    for (const isCod of [true]) {
+      const t = computeOrderTotals({
+        productSubtotal: 2795,
+        paymentMethod: 'kapida',
+        isCod,
+        onlinePaymentDiscount: UNLIMITED_DISCOUNT,
+      });
+      assert.equal(t.onlinePaymentDiscountAmount, 0);
+      assert.equal(t.total, 2795);
+    }
+  });
+});
+
+describe('kupon + kampanya alt toplamı', () => {
+  it('kupon sonrası ürün toplamına %3', () => {
+    const t = computeOrderTotals({
+      productSubtotal: 2000,
+      couponCode: COUPON_CODE,
+      paymentMethod: 'iyzico',
+      onlinePaymentDiscount: UNLIMITED_DISCOUNT,
+    });
+    assert.ok(t.onlinePaymentDiscountAmount > 0);
+    assert.ok(t.shippingEligibleSubtotal <= 2000);
   });
 });
 
@@ -113,5 +156,12 @@ describe('kargo çift uygulanmaz', () => {
   it('total = subtotal - discount + shipping', () => {
     const t = iyzico(1500);
     assert.equal(t.total, t.shippingEligibleSubtotal - t.onlinePaymentDiscountAmount + t.shippingFee);
+  });
+});
+
+describe('iyzico tahsilat tutarı (kuruş)', () => {
+  it('995 senaryosu basket toplamı', () => {
+    const t = iyzico(995);
+    assert.equal(t.total, 1065.15);
   });
 });

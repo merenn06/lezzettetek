@@ -4,11 +4,13 @@ import { isOnlinePaymentDiscountLocalPreview } from '@/lib/payment/online-discou
 export type OnlinePaymentDiscountSettings = {
   isEnabled: boolean;
   discountPercent: number;
-  maxDiscountAmount: number;
+  /** NULL = sınırsız; 0 = cap sıfır (indirim yok) */
+  maxDiscountAmount: number | null;
   minCartAmount: number;
   liveActivated: boolean;
 };
 
+/** DB satırı yokken veya cap kolonu eksikken — mevcut üretim davranışı (100 TL cap) */
 export const DEFAULT_ONLINE_PAYMENT_DISCOUNT: OnlinePaymentDiscountSettings = {
   isEnabled: false,
   discountPercent: 3,
@@ -19,7 +21,7 @@ export const DEFAULT_ONLINE_PAYMENT_DISCOUNT: OnlinePaymentDiscountSettings = {
 
 export type OnlinePaymentDiscountParams = {
   percent: number;
-  maxAmount: number;
+  maxAmount: number | null;
   minCartAmount: number;
 };
 
@@ -29,21 +31,31 @@ export function isOnlinePaymentDiscountActive(
   return settings.isEnabled && settings.liveActivated;
 }
 
+export function isUnlimitedOnlinePaymentDiscountMax(
+  maxDiscountAmount: number | null | undefined
+): boolean {
+  return maxDiscountAmount === null;
+}
+
 /**
- * onlineDiscount = min(productSubtotal × percent, maxAmount)
+ * onlineDiscount = productSubtotal × percent (NULL cap = sınırsız; 0 cap = indirim yok)
  * Kargo ve minimum sepet kontrolü çağıran tarafında shippingEligibleProductSubtotal ile yapılır.
  */
 export function calculateOnlinePaymentDiscountAmount(
   shippingEligibleProductSubtotal: number,
   discountPercent: number,
-  maxDiscountAmount: number = DEFAULT_ONLINE_PAYMENT_DISCOUNT.maxDiscountAmount,
+  maxDiscountAmount: number | null = DEFAULT_ONLINE_PAYMENT_DISCOUNT.maxDiscountAmount,
   minCartAmount: number = DEFAULT_ONLINE_PAYMENT_DISCOUNT.minCartAmount
 ): number {
   const subtotal = roundCurrency(Math.max(0, shippingEligibleProductSubtotal));
   if (discountPercent <= 0 || subtotal <= 0) return 0;
   if (subtotal < roundCurrency(Math.max(0, minCartAmount))) return 0;
   const raw = roundCurrency((subtotal * discountPercent) / 100);
-  const cap = roundCurrency(Math.max(0, maxDiscountAmount));
+  if (isUnlimitedOnlinePaymentDiscountMax(maxDiscountAmount)) {
+    return raw;
+  }
+  const cappedMax = maxDiscountAmount as number;
+  const cap = roundCurrency(Math.max(0, cappedMax));
   return roundCurrency(Math.min(raw, cap));
 }
 

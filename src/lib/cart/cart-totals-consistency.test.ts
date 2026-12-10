@@ -5,7 +5,7 @@ import { computeOrderTotals } from '../shipping/order-totals';
 
 describe('cart / mini-cart / checkout total consistency', () => {
   it('1195 TL sepet: kargo 100, genel 1295; online alternatif 1259,15', () => {
-    const view = buildCartOrderTotals(1195, { percent: 3, maxAmount: 100, minCartAmount: 0 });
+    const view = buildCartOrderTotals(1195, { percent: 3, maxAmount: null, minCartAmount: 0 });
     assert.equal(view.baseline.shippingFee, 100);
     assert.equal(view.baseline.total, 1295);
     assert.equal(view.online.total, 1259.15);
@@ -15,7 +15,7 @@ describe('cart / mini-cart / checkout total consistency', () => {
       productSubtotal: 1195,
       paymentMethod: 'kapida',
       isCod: true,
-      onlinePaymentDiscount: { percent: 3, maxAmount: 100, minCartAmount: 0 },
+      onlinePaymentDiscount: { percent: 3, maxAmount: null, minCartAmount: 0 },
     });
     assert.equal(checkoutCod.shippingFee, view.baseline.shippingFee);
     assert.equal(checkoutCod.total, view.baseline.total);
@@ -30,7 +30,7 @@ describe('cart / mini-cart / checkout total consistency', () => {
   });
 
   it('1990 TL ücretsiz kargo tüm kanallarda', () => {
-    const view = buildCartOrderTotals(1990, { percent: 3, maxAmount: 100, minCartAmount: 0 });
+    const view = buildCartOrderTotals(1990, { percent: 3, maxAmount: null, minCartAmount: 0 });
     assert.equal(view.baseline.shippingFee, 0);
     assert.equal(view.baseline.total, 1990);
     assert.equal(view.online.total, 1930.3);

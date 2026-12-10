@@ -35,12 +35,13 @@ export async function PUT(req: Request) {
     const body = await req.json();
     const isEnabled = body.isEnabled === true;
     const discountPercent = Number(body.discountPercent ?? DEFAULT_ONLINE_PAYMENT_DISCOUNT.discountPercent);
-    const maxDiscountAmount = Number(
-      body.maxDiscountAmount ?? DEFAULT_ONLINE_PAYMENT_DISCOUNT.maxDiscountAmount
-    );
     const minCartAmount = Number(
       body.minCartAmount ?? DEFAULT_ONLINE_PAYMENT_DISCOUNT.minCartAmount
     );
+    const unlimitedMax =
+      body.unlimitedMax === true ||
+      body.maxDiscountAmount === null ||
+      body.maxDiscountAmount === 'null';
     const wantLive = body.liveActivated === true;
     const confirmLive = body.confirmLiveActivation === true;
 
@@ -50,12 +51,23 @@ export async function PUT(req: Request) {
         { status: 400 }
       );
     }
-    if (!Number.isFinite(maxDiscountAmount) || maxDiscountAmount < 0 || maxDiscountAmount > 10_000) {
-      return NextResponse.json(
-        { success: false, error: 'Maksimum indirim 0–10000 TL arasında olmalıdır.' },
-        { status: 400 }
+
+    let max_discount_amount: number | null;
+    if (unlimitedMax) {
+      max_discount_amount = null;
+    } else {
+      const maxDiscountAmount = Number(
+        body.maxDiscountAmount ?? DEFAULT_ONLINE_PAYMENT_DISCOUNT.maxDiscountAmount
       );
+      if (!Number.isFinite(maxDiscountAmount) || maxDiscountAmount < 0 || maxDiscountAmount > 10_000_000) {
+        return NextResponse.json(
+          { success: false, error: 'Maksimum indirim 0–10.000.000 TL arasında olmalıdır.' },
+          { status: 400 }
+        );
+      }
+      max_discount_amount = round2(maxDiscountAmount);
     }
+
     if (!Number.isFinite(minCartAmount) || minCartAmount < 0 || minCartAmount > 100_000) {
       return NextResponse.json(
         { success: false, error: 'Minimum sepet tutarı geçersiz.' },
@@ -88,7 +100,7 @@ export async function PUT(req: Request) {
       id: 1,
       is_enabled: isEnabled,
       discount_percent: round2(discountPercent),
-      max_discount_amount: round2(maxDiscountAmount),
+      max_discount_amount,
       min_cart_amount: round2(minCartAmount),
       live_activated: liveActivated,
       updated_at: new Date().toISOString(),

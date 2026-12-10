@@ -9,11 +9,12 @@ import {
   splitOrderItemsForIyzico,
 } from './iyzico-basket';
 import { computeIyzicoCheckoutTotals } from './iyzico-order-total';
+import { buildIyzicoCheckoutBasket } from './iyzico-checkout-basket';
 
 const LIVE_ON = {
   isEnabled: true,
   discountPercent: 3,
-  maxDiscountAmount: 100,
+  maxDiscountAmount: null,
   minCartAmount: 0,
   liveActivated: true,
 };
@@ -112,20 +113,20 @@ describe('iyzico basket — özel kutu', () => {
     assert.equal(totals.onlinePaymentDiscountAmount, 61.94);
     assert.equal(totals.total, 2002.76);
 
-    const physical = buildIyzicoPhysicalBasketItems(
-      items,
-      new Map([
+    const basket = buildIyzicoCheckoutBasket({
+      orderItems: items,
+      productNames: new Map([
         ['p-campaign', '995 Kampanya Paketi'],
         ['p-fresh', 'Taze 30 adet'],
       ]),
-      new Map([['box-1', '6 Kavanozluk Kutu']])
-    );
-    const withAdjustments = [
-      ...physical,
-      { id: 'online-payment-discount', price: (-61.94).toFixed(2) },
-    ];
-    const basketSum = withAdjustments.reduce((s, row) => s + Number(row.price), 0);
-    assert.ok(Math.abs(basketSum - totals.total) < 0.02);
+      boxLabels: new Map([['box-1', '6 Kavanozluk Kutu']]),
+      totals,
+      payableTotal: totals.total,
+    });
+  for (const row of basket.basketItems) {
+      assert.ok(Number(row.price) > 0, row.id);
+    }
+    assert.equal(basket.basketSum, totals.total);
   });
 
   it('perakende satırlarda aynı ürün farklı order_items id ile ayrılır', () => {

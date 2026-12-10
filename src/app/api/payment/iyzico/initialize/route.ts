@@ -11,12 +11,8 @@ import {
   computeIyzicoCheckoutTotals,
   iyzicoTotalMatchesStoredOrder,
 } from '@/lib/payment/iyzico-order-total';
-import {
-  assertUniqueIyzicoBasketIds,
-  buildIyzicoPhysicalBasketItems,
-  isCustomBoxOrderItem,
-  splitOrderItemsForIyzico,
-} from '@/lib/payment/iyzico-basket';
+import { isCustomBoxOrderItem, splitOrderItemsForIyzico } from '@/lib/payment/iyzico-basket';
+import { buildIyzicoCheckoutBasket } from '@/lib/payment/iyzico-checkout-basket';
 import {
   IYZICO_NOT_PAID_PAYMENT_STATUS_OR,
   IYZICO_PAYABLE_CAPTURE_STATUSES,
@@ -161,6 +157,13 @@ export async function POST(req: NextRequest): Promise<Response> {
       }
     }
     
+    const clientAcknowledgedTotal =
+      typeof body?.clientAcknowledgedTotal === 'number'
+        ? body.clientAcknowledgedTotal
+        : typeof body?.client_acknowledged_total === 'number'
+          ? body.client_acknowledged_total
+          : null;
+
     const onlineSettings = await fetchOnlinePaymentDiscountSettings();
     const totals = computeIyzicoCheckoutTotals({
       productSubtotal,
@@ -169,17 +172,55 @@ export async function POST(req: NextRequest): Promise<Response> {
       order,
       onlineSettings,
     });
-    const SHIPPING_FEE = totals.shippingFee;
-    const totalPrice = totals.total;
 
-    if (!iyzicoTotalMatchesStoredOrder(Number(order.total_price), totalPrice)) {
-      console.warn('[iyzico-initialize] Order total mismatch; using recalculated total', {
-        stored: order.total_price,
-        computed: totalPrice,
-      });
+    const storedTotal = Number(order.total_price);
+    if (!Number.isFinite(storedTotal) || storedTotal <= 0) {
+      return NextResponse.json(
+        { ok: false, error: 'Sipariş tutarı geçersiz.' },
+        { status: 400 }
+      );
     }
 
-    console.log('[iyzico-initialize] Price calculation - Subtotal:', subtotal, 'Shipping:', SHIPPING_FEE, 'Discount:', totals.discountAmount, 'Total:', totalPrice);
+    if (!iyzicoTotalMatchesStoredOrder(storedTotal, totals.total)) {
+      console.warn('[iyzico-initialize] Order total mismatch — ödeme başlatılmıyor', {
+        stored: storedTotal,
+        computed: totals.total,
+        orderId,
+      });
+      return NextResponse.json(
+        {
+          ok: false,
+          code: 'ORDER_TOTAL_CHANGED',
+          error:
+            'Sipariş tutarı güncellendi. Lütfen ödeme adımını yenileyip güncel tutarı onaylayın.',
+          serverTotal: totals.total,
+          storedTotal,
+        },
+        { status: 409 }
+      );
+    }
+
+    if (
+      clientAcknowledgedTotal != null &&
+      Number.isFinite(clientAcknowledgedTotal) &&
+      !iyzicoTotalMatchesStoredOrder(clientAcknowledgedTotal, storedTotal)
+    ) {
+      return NextResponse.json(
+        {
+          ok: false,
+          code: 'CLIENT_TOTAL_MISMATCH',
+          error:
+            'Onayladığınız tutar ile sipariş tutarı uyuşmuyor. Güncel tutarı kontrol edip tekrar deneyin.',
+          serverTotal: storedTotal,
+          clientTotal: clientAcknowledgedTotal,
+        },
+        { status: 409 }
+      );
+    }
+
+    const payableTotal = storedTotal;
+
+    console.log('[iyzico-initialize] Price calculation - Subtotal:', subtotal, 'Shipping:', totals.shippingFee, 'Online disc:', totals.onlinePaymentDiscountAmount, 'Total:', payableTotal);
 
     // Build callback URL dynamically from request headers
     // For reverse proxy (prod): use x-forwarded-proto and x-forwarded-host
@@ -257,64 +298,29 @@ export async function POST(req: NextRequest): Promise<Response> {
       zipCode: order.postal_code || '34000',
     };
 
-    const basketItems: IyzicoBasketItem[] = buildIyzicoPhysicalBasketItems(
-      orderItems,
-      productNameMap,
-      boxLabelMap
-    );
+    let basketBuild: ReturnType<typeof buildIyzicoCheckoutBasket>;
     try {
-      assertUniqueIyzicoBasketIds(basketItems);
-    } catch (dupErr) {
-      console.error('[iyzico-initialize] Duplicate basket ids', dupErr);
+      basketBuild = buildIyzicoCheckoutBasket({
+        orderItems,
+        productNames: productNameMap,
+        boxLabels: boxLabelMap,
+        totals,
+        payableTotal,
+      });
+    } catch (basketErr) {
+      console.error('[iyzico-initialize] Basket build error', basketErr);
       return NextResponse.json(
-        { ok: false, error: 'Ödeme sepeti oluşturulamadı (mükerrer kalem).' },
+        {
+          ok: false,
+          error:
+            basketErr instanceof Error
+              ? basketErr.message
+              : 'Ödeme sepeti oluşturulamadı.',
+        },
         { status: 500 }
       );
     }
-
-    if (SHIPPING_FEE > 0) {
-      basketItems.push({
-        id: 'shipping',
-        name: 'Kargo Ücreti',
-        category1: 'Hizmet',
-        category2: 'Kargo',
-        itemType: 'PHYSICAL',
-        price: SHIPPING_FEE.toFixed(2),
-      });
-    }
-    if (totals.discountAmount > 0) {
-      basketItems.push({
-        id: 'discount',
-        name: `İndirim (${totals.discountPercent}%)`,
-        category1: 'İndirim',
-        category2: 'Kampanya',
-        itemType: 'VIRTUAL',
-        price: (-totals.discountAmount).toFixed(2),
-      });
-    }
-    if (totals.onlinePaymentDiscountAmount > 0) {
-      basketItems.push({
-        id: 'online-payment-discount',
-        name: 'Online ödeme indirimi',
-        category1: 'İndirim',
-        category2: 'Online',
-        itemType: 'VIRTUAL',
-        price: (-totals.onlinePaymentDiscountAmount).toFixed(2),
-      });
-    }
-
-    const basketSum = basketItems.reduce((s, item) => s + Number(item.price), 0);
-    if (Math.abs(basketSum - totalPrice) > 0.02) {
-      console.error('[iyzico-initialize] Basket sum mismatch', {
-        basketSum,
-        totalPrice,
-        basketItems,
-      });
-      return NextResponse.json(
-        { ok: false, error: 'Ödeme tutarı ile sepet kalemleri uyuşmuyor.' },
-        { status: 500 }
-      );
-    }
+    const basketItems: IyzicoBasketItem[] = basketBuild.basketItems;
 
     console.log('[iyzico-initialize] Creating iyzico client');
     const iyzipay = getIyzipayClient();
@@ -322,8 +328,8 @@ export async function POST(req: NextRequest): Promise<Response> {
     const request: IyzicoCheckoutFormRequest = {
       locale: 'tr',
       conversationId: orderId, // orderId burada kalacak
-      price: totalPrice.toFixed(2),
-      paidPrice: totalPrice.toFixed(2),
+      price: basketBuild.price,
+      paidPrice: basketBuild.paidPrice,
       currency: 'TRY',
       basketId: orderId,
       paymentGroup: 'PRODUCT',

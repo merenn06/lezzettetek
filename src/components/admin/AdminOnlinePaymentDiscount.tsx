@@ -7,7 +7,7 @@ import { formatOnlinePaymentAdvantageLine } from '@/lib/payment/online-discount-
 type Settings = {
   isEnabled: boolean;
   discountPercent: number;
-  maxDiscountAmount: number;
+  maxDiscountAmount: number | null;
   minCartAmount: number;
   liveActivated: boolean;
 };
@@ -23,6 +23,7 @@ export default function AdminOnlinePaymentDiscount() {
   });
   const [draftEnabled, setDraftEnabled] = useState(false);
   const [draftPercent, setDraftPercent] = useState(3);
+  const [draftUnlimitedMax, setDraftUnlimitedMax] = useState(false);
   const [draftMax, setDraftMax] = useState(100);
   const [draftMinCart, setDraftMinCart] = useState(0);
   const [confirmLive, setConfirmLive] = useState(false);
@@ -40,7 +41,11 @@ export default function AdminOnlinePaymentDiscount() {
         setSettings(data.settings);
         setDraftEnabled(data.settings.isEnabled === true);
         setDraftPercent(Number(data.settings.discountPercent ?? 3));
-        setDraftMax(Number(data.settings.maxDiscountAmount ?? 100));
+        const unlimited = data.settings.maxDiscountAmount === null;
+        setDraftUnlimitedMax(unlimited);
+        setDraftMax(
+          unlimited ? 100 : Number(data.settings.maxDiscountAmount ?? 100)
+        );
         setDraftMinCart(Number(data.settings.minCartAmount ?? 0));
       }
     } finally {
@@ -52,23 +57,25 @@ export default function AdminOnlinePaymentDiscount() {
     void load();
   }, [load]);
 
+  const effectiveMax = draftUnlimitedMax ? null : draftMax;
+
   const previewLine = useMemo(
-    () => formatOnlinePaymentAdvantageLine(draftPercent, draftMax),
-    [draftPercent, draftMax]
+    () => formatOnlinePaymentAdvantageLine(draftPercent, effectiveMax),
+    [draftPercent, effectiveMax]
   );
 
   const previewSamples = useMemo(() => {
-    const amounts = [500, 1500, 1990, 4995];
+    const amounts = [995, 1990, 2795, 4995, 10_000];
     return amounts.map((subtotal) => ({
       subtotal,
       discount: calculateOnlinePaymentDiscountAmount(
         subtotal,
         draftPercent,
-        draftMax,
+        effectiveMax,
         draftMinCart
       ),
     }));
-  }, [draftPercent, draftMax, draftMinCart]);
+  }, [draftPercent, effectiveMax, draftMinCart]);
 
   const saveDraft = async (activateLive: boolean) => {
     setMessage(null);
@@ -79,7 +86,8 @@ export default function AdminOnlinePaymentDiscount() {
       body: JSON.stringify({
         isEnabled: draftEnabled,
         discountPercent: draftPercent,
-        maxDiscountAmount: draftMax,
+        unlimitedMax: draftUnlimitedMax,
+        maxDiscountAmount: draftUnlimitedMax ? null : draftMax,
         minCartAmount: draftMinCart,
         liveActivated: activateLive,
         confirmLiveActivation: activateLive ? confirmLive : false,
@@ -126,18 +134,32 @@ export default function AdminOnlinePaymentDiscount() {
         />
       </label>
 
-      <label className="block text-sm">
-        Sipariş başına maksimum indirim (TL)
-        <input
-          type="number"
-          min={0}
-          max={10000}
-          step={1}
-          className="mt-1 w-32 rounded border px-2 py-1.5"
-          value={draftMax}
-          onChange={(e) => setDraftMax(Number(e.target.value))}
-        />
-      </label>
+      <fieldset className="space-y-2 text-sm">
+        <legend className="font-medium">Maksimum indirim (TL)</legend>
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={draftUnlimitedMax}
+            onChange={(e) => setDraftUnlimitedMax(e.target.checked)}
+          />
+          Sınırsız (üst sınır yok)
+        </label>
+        {!draftUnlimitedMax && (
+          <input
+            type="number"
+            min={0}
+            max={10_000_000}
+            step={1}
+            className="w-32 rounded border px-2 py-1.5"
+            value={draftMax}
+            onChange={(e) => setDraftMax(Number(e.target.value))}
+            aria-label="Maksimum indirim tutarı"
+          />
+        )}
+        <p className="text-xs text-gray-500">
+          0 TL = indirim uygulanmaz (cap). Sınırsız seçeneği veritabanında NULL olarak saklanır.
+        </p>
+      </fieldset>
 
       <label className="block text-sm">
         Minimum sepet tutarı (TL)
@@ -150,6 +172,7 @@ export default function AdminOnlinePaymentDiscount() {
           value={draftMinCart}
           onChange={(e) => setDraftMinCart(Number(e.target.value))}
         />
+        <span className="mt-1 block text-xs text-gray-500">0 = eşik yok</span>
       </label>
 
       <div className="rounded-lg border border-[#E8E2D8] bg-[#F7F3E8] p-3 text-sm">

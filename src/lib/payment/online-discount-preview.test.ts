@@ -31,7 +31,7 @@ describe('online payment discount local preview', () => {
     const settings = getStorefrontOnlinePaymentDiscountSettings({
       isEnabled: false,
       discountPercent: 3,
-      maxDiscountAmount: 100,
+      maxDiscountAmount: null,
       minCartAmount: 0,
       liveActivated: false,
     });
@@ -52,7 +52,7 @@ describe('online payment discount local preview', () => {
     const off: OnlinePaymentDiscountSettings = {
       isEnabled: false,
       discountPercent: 3,
-      maxDiscountAmount: 100,
+      maxDiscountAmount: null,
       minCartAmount: 0,
       liveActivated: false,
     };
