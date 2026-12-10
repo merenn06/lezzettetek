@@ -16,6 +16,7 @@ import {
   isMarketingAttributionStoreExpired,
   readMarketingAttributionState,
   writeMarketingAttributionState,
+  type StoredMarketingAttributionState,
 } from "./marketing-attribution-storage";
 
 export { clearMarketingAttributionStorage } from "./marketing-attribution-storage";
@@ -93,9 +94,28 @@ export function observeMarketingAttributionFromBrowser(input: {
     siteHostname,
   });
 
-  if (!touch) return;
+  const next = mergeAttributionTouchIntoState(state, touch);
+  if (!next) return;
 
-  const next = {
+  writeMarketingAttributionState(next);
+}
+
+/** Mevcut pencere konumundan attribution yakala (consent event + route değişimi). */
+export function captureMarketingAttributionFromCurrentPage(): void {
+  if (typeof window === "undefined") return;
+  observeMarketingAttributionFromBrowser({
+    href: window.location.href,
+    referrer: document.referrer ?? "",
+  });
+}
+
+export function mergeAttributionTouchIntoState(
+  state: StoredMarketingAttributionState | null,
+  touch: MarketingTouchSnapshot | null
+): StoredMarketingAttributionState | null {
+  if (!touch) return null;
+
+  const next: StoredMarketingAttributionState = {
     version: CLASSIFICATION_VERSION,
     first_touch: state?.first_touch ?? touch,
     last_non_direct: state?.last_non_direct ?? null,
@@ -103,10 +123,50 @@ export function observeMarketingAttributionFromBrowser(input: {
   };
 
   if (isNonDirectChannel(touch.channel)) {
+    if (shouldSkipRedundantLastNonDirectUpdate(state?.last_non_direct ?? null, touch)) {
+      return state;
+    }
     next.last_non_direct = { ...touch };
   }
 
-  writeMarketingAttributionState(next);
+  return next;
+}
+
+function shouldSkipRedundantLastNonDirectUpdate(
+  previous: MarketingTouchSnapshot | null,
+  touch: MarketingTouchSnapshot
+): boolean {
+  if (!previous) return false;
+  return attributionTouchIdentityKey(previous) === attributionTouchIdentityKey(touch);
+}
+
+/** Aynı landing tekrar capture — first/last bozulmasın (observed_at hariç). */
+export function attributionTouchIdentityKey(touch: MarketingTouchSnapshot): string {
+  const keys = [
+    "utm_source",
+    "utm_medium",
+    "utm_campaign",
+    "utm_content",
+    "utm_term",
+    "utm_id",
+    "campaign_id",
+    "campaign_name",
+    "adset_id",
+    "ad_id",
+    "gclid",
+    "gbraid",
+    "wbraid",
+    "fbclid",
+    "channel",
+    "referrer_host",
+    "landing_path",
+  ] as const;
+  const parts: string[] = [];
+  for (const key of keys) {
+    const v = touch[key];
+    parts.push(`${key}=${v ?? ""}`);
+  }
+  return parts.join("|");
 }
 
 export function getMarketingAttributionBundleForCheckout(): MarketingAttributionClientBundle | null {
