@@ -22,6 +22,7 @@ import {
   metaContentIdsFromCustomBoxes,
   metaUniqueContentIds,
 } from '@/lib/meta/custom-box-tracking-ids';
+import { getMarketingAttributionBundleForCheckout } from '@/lib/attribution/marketing-attribution-store';
 
 const META_PIXEL_READY_EVENT = 'meta-pixel-ready';
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? '';
@@ -434,6 +435,7 @@ export default function CheckoutPage() {
 
     const metaEventSourceUrl =
       typeof window !== 'undefined' ? window.location.href : undefined;
+    const orderSourceAttribution = getMarketingAttributionBundleForCheckout();
 
     // Check if iyzico payment is selected
     if (formData.paymentMethod === 'siteden-odeme') {
@@ -457,6 +459,9 @@ export default function CheckoutPage() {
           couponCode: appliedCoupon,
           turnstile_token: turnstileToken,
           meta_event_source_url: metaEventSourceUrl,
+          ...(orderSourceAttribution
+            ? { order_source_attribution: orderSourceAttribution }
+            : {}),
           items: items.map((item) => ({
             product_id: item.product.id,
             product_name: item.product.name,
@@ -560,6 +565,9 @@ export default function CheckoutPage() {
       couponCode: appliedCoupon,
       turnstile_token: turnstileToken,
       meta_event_source_url: metaEventSourceUrl,
+      ...(orderSourceAttribution
+        ? { order_source_attribution: orderSourceAttribution }
+        : {}),
       items: items.map((item) => ({
         product_id: item.product.id,
         product_name: item.product.name,

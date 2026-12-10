@@ -28,6 +28,13 @@ import { buildOrderFinancialSummaryFromTotals } from "@/lib/orders/order-financi
 import { buildMetaPurchaseItemsFromCheckout } from "@/lib/analytics/order-purchase-lines";
 import { resolveOrderLinkUserId } from "@/lib/auth/customer-auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { captureOrderSourceAttributionForOrder } from "@/lib/attribution/capture-order-source-attribution";
+import {
+  saveOrderSourceAttribution,
+  saveOrderSourcePersistFailedRow,
+} from "@/lib/attribution/order-source-attribution-db";
+import { buildOrderSourcePersistFailedRow } from "@/lib/attribution/capture-order-source-attribution";
+import type { MarketingAttributionClientBundle } from "@/lib/attribution/touch-types";
 
 type CheckoutRequestBody = {
   customer_name: string;
@@ -46,6 +53,7 @@ type CheckoutRequestBody = {
   couponCode?: string | null;
   turnstile_token?: string | null;
   meta_event_source_url?: string | null;
+  order_source_attribution?: MarketingAttributionClientBundle | null;
   items: Array<{
     product_id: string;
     product_name: string;
@@ -307,18 +315,49 @@ export async function POST(req: Request) {
       clientEventSourceUrl,
     });
 
+    const clientSourceBundle =
+      body && typeof body === "object" && (body as CheckoutRequestBody).order_source_attribution
+        ? (body as CheckoutRequestBody).order_source_attribution
+        : null;
+
+    const sourceRow = captureOrderSourceAttributionForOrder({
+      orderId,
+      request: req,
+      clientBundle: clientSourceBundle ?? null,
+    });
+
     try {
-      const saveResult = await saveOrderAttributionWithTimeout(orderId, attribution);
+      const [saveResult, sourceSaveResult] = await Promise.all([
+        saveOrderAttributionWithTimeout(orderId, attribution).catch(() => ({
+          ok: false as const,
+        })),
+        sourceRow
+          ? saveOrderSourceAttribution(sourceRow).catch(() => ({ ok: false as const }))
+          : Promise.resolve({ ok: true as const }),
+      ]);
+
       if (!saveResult.ok) {
         console.warn(
           JSON.stringify({
             scope: "meta-attribution",
             event: "attribution_save_failed",
             orderId,
-            reason: saveResult.timedOut ? "timeout" : "persist_error",
-            attempts: saveResult.attempts ?? null,
+            reason: "timedOut" in saveResult && saveResult.timedOut ? "timeout" : "persist_error",
+            attempts: "attempts" in saveResult ? saveResult.attempts ?? null : null,
           })
         );
+      }
+      if (sourceRow && !sourceSaveResult.ok) {
+        console.warn(
+          JSON.stringify({
+            scope: "order-source-attribution",
+            event: "attribution_save_failed",
+            orderId,
+          })
+        );
+        void saveOrderSourcePersistFailedRow(
+          buildOrderSourcePersistFailedRow(orderId, sourceRow.consent_granted)
+        ).catch(() => undefined);
       }
     } catch {
       console.warn(

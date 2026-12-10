@@ -17,6 +17,7 @@ import MetaPageViewTracker from "@/components/analytics/MetaPageViewTracker";
 import MetaFbclidCapture from "@/components/analytics/MetaFbclidCapture";
 import MarketingConsentBanner from "@/components/consent/MarketingConsentBanner";
 import GoogleAdsConsentSync from "@/components/analytics/GoogleAdsConsentSync";
+import MarketingAttributionTracker from "@/components/analytics/MarketingAttributionTracker";
 
 const playfair = Playfair_Display({
   subsets: ["latin"],
@@ -86,6 +87,7 @@ export default function RootLayout({
             <FlyToCartProvider>
               <Suspense fallback={null}>
                 <MetaFbclidCapture />
+                <MarketingAttributionTracker />
               </Suspense>
               <MetaPageViewTracker />
               <Header />

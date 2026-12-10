@@ -1,3 +1,4 @@
+import { clearMarketingAttributionStorage } from "@/lib/attribution/marketing-attribution-storage";
 import { syncGoogleAdsMeasurement } from "@/lib/analytics/google-ads-consent";
 import {
   applyMetaPixelConsentState,
@@ -80,6 +81,7 @@ export function setMarketingConsent(state: MarketingConsentChoice): void {
   }
   syncMarketingConsentCookie();
   if (state === "denied") {
+    clearMarketingAttributionStorage();
     applyMetaPixelConsentState(false);
     clearOptionalAdvertisingCookies();
     syncGoogleAdsMeasurement("denied");

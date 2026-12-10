@@ -15,6 +15,8 @@ import {
   sumOrderLinesProductSubtotal,
 } from '@/lib/orders/order-financial-summary';
 import AdminOrderFulfillmentList from '@/components/admin/AdminOrderFulfillmentList';
+import OrderSourceAttributionCard from '@/components/admin/OrderSourceAttributionCard';
+import { fetchOrderSourceAttributionForAdmin } from '@/lib/attribution/order-source-attribution-db';
 import { CUSTOM_BOX_PLACEHOLDER_PRODUCT_ID } from '@/lib/custom-box/defaults';
 import {
   isIyzicoPaidPriceManualReview,
@@ -251,6 +253,7 @@ export default async function AdminSiparisDetayPage({ params }: Props) {
   let orderItems: OrderItem[] = [];
   let customBoxes: OrderCustomBoxDetail[] = [];
   let error: string | null = null;
+  let sourceAttribution: Awaited<ReturnType<typeof fetchOrderSourceAttributionForAdmin>> = null;
   let reportDocsSummary:
     | {
         documentType: string | null;
@@ -286,6 +289,7 @@ export default async function AdminSiparisDetayPage({ params }: Props) {
 
     orderItems = await getOrderItems(orderId);
     customBoxes = await getOrderCustomBoxes(orderId);
+    sourceAttribution = await fetchOrderSourceAttributionForAdmin(orderId);
 
     // For COD orders, fetch compact Report document summaries (no PII) for debug UI
     const isCOD = order.payment_method === 'cod' || order.payment_method === 'kapida';
@@ -399,6 +403,8 @@ export default async function AdminSiparisDetayPage({ params }: Props) {
             })()}
           </div>
         ) : null}
+
+        <OrderSourceAttributionCard row={sourceAttribution} />
 
         {/* Order Information */}
         <div className="bg-white rounded-xl shadow-md p-6 mb-6">
