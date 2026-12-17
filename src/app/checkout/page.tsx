@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, FormEvent, useEffect, useRef } from 'react';
+import { useState, FormEvent, useEffect, useMemo, useRef } from 'react';
 import { useCart } from '@/contexts/CartContext';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { COUPON_CODE, normalizeCoupon } from '@/lib/coupons';
 import { computeOrderTotals } from '@/lib/shipping/order-totals';
 import { META_EVENT_NAMES } from '@/lib/meta/constants';
@@ -23,6 +23,12 @@ import {
   metaUniqueContentIds,
 } from '@/lib/meta/custom-box-tracking-ids';
 import { getMarketingAttributionBundleForCheckout } from '@/lib/attribution/marketing-attribution-store';
+import {
+  clearBuyNowSession,
+  readBuyNowSession,
+  type BuyNowSession,
+} from '@/lib/cart/buy-now-session';
+import { getEligibleProductSubtotalForShipping } from '@/lib/cart/shipping-subtotal';
 
 const META_PIXEL_READY_EVENT = 'meta-pixel-ready';
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? '';
@@ -51,7 +57,7 @@ function CheckoutSection({
 }) {
   return (
     <section className="rounded-lg border border-[#E8E2D8] bg-white p-5 md:p-6 lg:p-5">
-      <h2 className="mb-4 font-playfair text-xl font-semibold text-[#242424] md:text-[1.35rem] lg:mb-3">
+      <h2 className="mb-4 font-playfair text-xl font-extrabold text-[#111111] md:text-[1.35rem] lg:mb-3">
         {title}
       </h2>
       {children}
@@ -105,8 +111,42 @@ export default function CheckoutPage() {
   const [couponError, setCouponError] = useState<string | null>(null);
   const initiateCheckoutTrackedRef = useRef(false);
   const initiateCheckoutEventIdRef = useRef<string | null>(null);
+  const checkoutModeRef = useRef<boolean | null>(null);
+  const hemenAl = useSearchParams().get('hemenAl') === '1';
   const turnstileRef = useRef<CheckoutTurnstileRef>(null);
   const submitLockRef = useRef(false);
+  const [checkoutSourceReady, setCheckoutSourceReady] = useState(false);
+  const [buyNowSession, setBuyNowSession] = useState<BuyNowSession | null>(null);
+
+  useEffect(() => {
+    if (!hemenAl) {
+      clearBuyNowSession();
+      setBuyNowSession(null);
+    } else {
+      setBuyNowSession(readBuyNowSession());
+    }
+    setCheckoutSourceReady(true);
+  }, [hemenAl]);
+
+  const isBuyNowCheckout = checkoutSourceReady && buyNowSession != null;
+
+  const checkoutItems = useMemo(() => {
+    if (isBuyNowCheckout && buyNowSession) {
+      return [
+        {
+          product: buyNowSession.product,
+          quantity: buyNowSession.quantity,
+          imageUrl: buyNowSession.product.image_url ?? null,
+        },
+      ];
+    }
+    return items;
+  }, [isBuyNowCheckout, buyNowSession, items]);
+
+  const checkoutBoxes = useMemo(
+    () => (isBuyNowCheckout ? [] : customBoxes),
+    [isBuyNowCheckout, customBoxes]
+  );
 
   // Form state
   const [formData, setFormData] = useState({
@@ -144,7 +184,12 @@ export default function CheckoutPage() {
     });
   };
 
-  const subtotal = getTotalPrice();
+  const subtotal = useMemo(() => {
+    if (isBuyNowCheckout) {
+      return getEligibleProductSubtotalForShipping(checkoutItems);
+    }
+    return getTotalPrice();
+  }, [isBuyNowCheckout, checkoutItems, getTotalPrice]);
   const isCodPayment = formData.paymentMethod === 'kapida-odeme';
   const isIyzicoPayment = formData.paymentMethod === 'siteden-odeme';
   const {
@@ -173,28 +218,34 @@ export default function CheckoutPage() {
   const total = orderTotals.total;
 
   useEffect(() => {
-    if (items.length === 0 && customBoxes.length === 0) return;
+    if (!checkoutSourceReady) return;
+    if (checkoutModeRef.current !== null && checkoutModeRef.current !== isBuyNowCheckout) {
+      initiateCheckoutTrackedRef.current = false;
+      initiateCheckoutEventIdRef.current = null;
+    }
+    checkoutModeRef.current = isBuyNowCheckout;
+    if (checkoutItems.length === 0 && checkoutBoxes.length === 0) return;
 
     const contentIds = [
-      ...items.map((item) => item.product.id).filter(Boolean),
-      ...metaContentIdsFromCustomBoxes(customBoxes),
+      ...checkoutItems.map((item) => item.product.id).filter(Boolean),
+      ...metaContentIdsFromCustomBoxes(checkoutBoxes),
     ];
     const metaContentIds = metaUniqueContentIds(contentIds);
     const numItems =
-      items.reduce((sum, item) => sum + item.quantity, 0) +
-      customBoxes.reduce((sum, box) => sum + box.capacity, 0);
+      checkoutItems.reduce((sum, item) => sum + item.quantity, 0) +
+      checkoutBoxes.reduce((sum, box) => sum + box.capacity, 0);
     const value = subtotal;
 
     if (metaContentIds.length === 0 || numItems <= 0 || value <= 0) return;
 
     const ga4Items = [
-      ...items.map((item) => ({
+      ...checkoutItems.map((item) => ({
         item_id: item.product.id,
         item_name: item.product.name,
         price: item.product.price || 0,
         quantity: item.quantity,
       })),
-      ...customBoxes.map((box) => ({
+      ...checkoutBoxes.map((box) => ({
         item_id: `custom_box_${box.id}`,
         item_name: box.label,
         price: box.finalPrice,
@@ -258,7 +309,7 @@ export default function CheckoutPage() {
       window.removeEventListener(META_PIXEL_READY_EVENT, onPixelReady);
       window.clearInterval(timer);
     };
-  }, [items, customBoxes, subtotal]);
+  }, [checkoutSourceReady, isBuyNowCheckout, checkoutItems, checkoutBoxes, subtotal]);
 
   // Render iyzico form content when available
   useEffect(() => {
@@ -465,13 +516,13 @@ export default function CheckoutPage() {
           ...(orderSourceAttribution
             ? { order_source_attribution: orderSourceAttribution }
             : {}),
-          items: items.map((item) => ({
+          items: checkoutItems.map((item) => ({
             product_id: item.product.id,
             product_name: item.product.name,
             unit_price: item.product.price || 0,
             quantity: item.quantity,
           })),
-          custom_boxes: customBoxes.map((box) => ({
+          custom_boxes: checkoutBoxes.map((box) => ({
             sizeId: box.sizeId,
             lines: box.lines.map((line) => ({
               boxProductId: line.boxProductId,
@@ -497,6 +548,9 @@ export default function CheckoutPage() {
         }
 
         const orderId = orderResult.orderId;
+        if (isBuyNowCheckout) {
+          clearBuyNowSession();
+        }
         const paymentAccessToken =
           typeof orderResult.paymentAccessToken === 'string'
             ? orderResult.paymentAccessToken
@@ -604,13 +658,13 @@ export default function CheckoutPage() {
       ...(orderSourceAttribution
         ? { order_source_attribution: orderSourceAttribution }
         : {}),
-      items: items.map((item) => ({
+      items: checkoutItems.map((item) => ({
         product_id: item.product.id,
         product_name: item.product.name,
         unit_price: item.product.price || 0,
         quantity: item.quantity,
       })),
-      custom_boxes: customBoxes.map((box) => ({
+      custom_boxes: checkoutBoxes.map((box) => ({
         sizeId: box.sizeId,
         lines: box.lines.map((line) => ({
           boxProductId: line.boxProductId,
@@ -648,8 +702,11 @@ export default function CheckoutPage() {
       // Success
       setSuccessMessage('Siparişiniz başarıyla alındı.');
       
-      // Clear cart
-      clearCart();
+      if (isBuyNowCheckout) {
+        clearBuyNowSession();
+      } else {
+        clearCart();
+      }
 
       // Redirect after 2 seconds
       const viewToken =
@@ -696,12 +753,20 @@ export default function CheckoutPage() {
     isIyzicoPayment,
     onSubmitClick: handleSubmit,
     couponCodeForWhatsapp: appliedCoupon,
-    items,
-    customBoxes,
+    items: checkoutItems,
+    customBoxes: checkoutBoxes,
     stickyTop,
   };
 
-  if (items.length === 0 && customBoxes.length === 0) {
+  if (!checkoutSourceReady) {
+    return (
+      <main className="min-h-screen bg-white px-4 py-16 text-center text-[#242424]">
+        <p className="text-sm">Ödeme ekranı hazırlanıyor...</p>
+      </main>
+    );
+  }
+
+  if (checkoutItems.length === 0 && checkoutBoxes.length === 0) {
     return (
       <main className="min-h-screen max-lg:overflow-x-clip bg-white pb-14 pt-6 md:pb-16 md:pt-8 lg:overflow-visible">
         <div className="mx-auto w-full min-w-0 max-w-[1440px] px-4 md:px-6 lg:px-8">
@@ -757,7 +822,12 @@ export default function CheckoutPage() {
           <h1 className="scroll-mt-24 font-playfair text-[1.75rem] font-semibold text-[#242424] md:text-4xl">
             Teslimat ve Ödeme
           </h1>
-          <p className="mt-2 text-sm text-[#242424]/75">Üye olmadan güvenle sipariş verebilirsiniz.</p>
+          <p className="mt-2 text-sm text-[#242424]/75">Üye olmadan güvenle sipariş verebilirsiniz. Giriş zorunlu değildir.</p>
+          {isBuyNowCheckout && (
+            <p className="mt-2 rounded-lg bg-[#F7F3E8] px-3 py-2 text-sm text-[#242424]">
+              Bu ödeme seçtiğiniz ürün ve adet içindir. Sepetinizdeki diğer ürünler silinmedi.
+            </p>
+          )}
         </header>
 
         {/* Success Alert */}
@@ -805,14 +875,14 @@ export default function CheckoutPage() {
             <form id="checkout-form" onSubmit={handleSubmit} className="space-y-6 lg:space-y-4">
               {/* 1. Contact Info */}
               <CheckoutSection title="İletişim Bilgileri">
-                <p className="mb-4 text-sm text-[#242424]/80 lg:mb-3 lg:hidden">
+                <p className="mb-4 text-sm text-[#242424]/80 lg:mb-3">
                   Üye olmadan sipariş verebilirsiniz. Ad soyad ve cep telefonu zorunludur; e-posta
                   isteğe bağlıdır.
                 </p>
                 <div className="space-y-4 lg:space-y-3">
                   <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                     <div>
-                      <label htmlFor="fullName" className="mb-1 block text-sm font-medium text-[#242424]">
+                      <label htmlFor="fullName" className="mb-1 block text-sm font-extrabold text-[#111111]">
                         Ad Soyad <span className="text-red-500">*</span>
                       </label>
                       <input
@@ -831,7 +901,7 @@ export default function CheckoutPage() {
                     </div>
 
                     <div>
-                      <label htmlFor="phone" className="mb-1 block text-sm font-medium text-[#242424]">
+                      <label htmlFor="phone" className="mb-1 block text-sm font-extrabold text-[#111111]">
                         Telefon Numarası <span className="text-red-500">*</span>
                       </label>
                       <input
@@ -852,7 +922,7 @@ export default function CheckoutPage() {
                   </div>
 
                   <div>
-                    <label htmlFor="email" className="mb-1 block text-sm font-medium text-[#242424]">
+                    <label htmlFor="email" className="mb-1 block text-sm font-extrabold text-[#111111]">
                       E-posta Adresi
                     </label>
                     <input
@@ -879,7 +949,7 @@ export default function CheckoutPage() {
               <CheckoutSection title="Teslimat Adresi">
                 <div className="space-y-4">
                   <div>
-                    <label htmlFor="addressLine" className="mb-1 block text-sm font-medium text-[#242424]">
+                    <label htmlFor="addressLine" className="mb-1 block text-sm font-extrabold text-[#111111]">
                       Adres Satırı <span className="text-red-500">*</span>
                     </label>
                     <textarea
@@ -899,7 +969,7 @@ export default function CheckoutPage() {
 
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_7.5rem]">
                     <div>
-                      <label htmlFor="city" className="mb-1 block text-sm font-medium text-[#242424]">
+                      <label htmlFor="city" className="mb-1 block text-sm font-extrabold text-[#111111]">
                         İl <span className="text-red-500">*</span>
                       </label>
                       <input
@@ -918,7 +988,7 @@ export default function CheckoutPage() {
                     </div>
 
                     <div>
-                      <label htmlFor="district" className="mb-1 block text-sm font-medium text-[#242424]">
+                      <label htmlFor="district" className="mb-1 block text-sm font-extrabold text-[#111111]">
                         İlçe <span className="text-red-500">*</span>
                       </label>
                       <input
@@ -937,7 +1007,7 @@ export default function CheckoutPage() {
                     </div>
 
                     <div className="md:col-span-2 lg:col-span-1">
-                      <label htmlFor="postalCode" className="mb-1 block text-sm font-medium text-[#242424]">
+                      <label htmlFor="postalCode" className="mb-1 block text-sm font-extrabold text-[#111111]">
                         Posta Kodu
                       </label>
                       <input
@@ -953,7 +1023,7 @@ export default function CheckoutPage() {
                   </div>
 
                   <div>
-                    <label htmlFor="deliveryNote" className="mb-1 block text-sm font-medium text-[#242424]">
+                    <label htmlFor="deliveryNote" className="mb-1 block text-sm font-extrabold text-[#111111]">
                       Teslimat Notu
                     </label>
                     <textarea
@@ -978,13 +1048,13 @@ export default function CheckoutPage() {
                     onChange={handleInputChange}
                     className="mt-1.5 h-4 w-4 rounded border-[#E8E2D8] text-[#35452E] focus:ring-[#35452E]"
                   />
-                  <span className="text-sm font-medium text-[#242424]">Kurumsal fatura istiyorum.</span>
+                  <span className="text-sm font-extrabold text-[#111111]">Kurumsal fatura istiyorum.</span>
                 </label>
 
                 {formData.corporateInvoice && (
                   <div className="mt-4 space-y-4 lg:mt-3 lg:space-y-3">
                     <div>
-                      <label htmlFor="companyName" className="mb-1 block text-sm font-medium text-[#242424]">
+                      <label htmlFor="companyName" className="mb-1 block text-sm font-extrabold text-[#111111]">
                         Firma Adı <span className="text-red-500">*</span>
                       </label>
                       <input
@@ -1003,7 +1073,7 @@ export default function CheckoutPage() {
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div>
-                        <label htmlFor="taxNumber" className="mb-1 block text-sm font-medium text-[#242424]">
+                        <label htmlFor="taxNumber" className="mb-1 block text-sm font-extrabold text-[#111111]">
                           Vergi Numarası <span className="text-red-500">*</span>
                         </label>
                         <input
@@ -1024,7 +1094,7 @@ export default function CheckoutPage() {
                       </div>
 
                       <div>
-                        <label htmlFor="taxOffice" className="mb-1 block text-sm font-medium text-[#242424]">
+                        <label htmlFor="taxOffice" className="mb-1 block text-sm font-extrabold text-[#111111]">
                           Vergi Dairesi <span className="text-red-500">*</span>
                         </label>
                         <input
@@ -1055,6 +1125,28 @@ export default function CheckoutPage() {
               </CheckoutSection>
 
               <CheckoutSection title="Ödeme Yöntemi">
+                {onlinePromoActive && onlineMarketingLine && (
+                  <div className="mb-4 rounded-lg bg-[#1B4332] px-4 py-3 text-white">
+                    <p className="text-sm font-bold uppercase tracking-wide">
+                      {`Online kartla %${
+                        Number.isInteger(onlinePromoPercent)
+                          ? onlinePromoPercent
+                          : onlinePromoPercent
+                      } indirim`}
+                    </p>
+                    <p className="mt-1 text-sm text-white/95">{onlineMarketingLine}</p>
+                    {isIyzicoPayment && onlinePaymentDiscountAmount > 0.005 && (
+                      <p className="mt-1 text-base">
+                        Bu siparişte{' '}
+                        <span className="retail-amount-on-dark">
+                          {formatPrice(onlinePaymentDiscountAmount)} ₺
+                        </span>{' '}
+                        daha az ödersiniz. Ödenecek tutar:{' '}
+                        <span className="retail-amount-on-dark-total">{formatPrice(total)} ₺</span>
+                      </p>
+                    )}
+                  </div>
+                )}
                 <div className="space-y-3">
                   <label className={paymentOptionClass(formData.paymentMethod === 'siteden-odeme')}>
                     <input
@@ -1067,10 +1159,10 @@ export default function CheckoutPage() {
                     />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold text-[#242424]">Online Kartla Güvenli Ödeme</span>
+                        <span className="font-extrabold text-[#111111]">Online Kartla Güvenli Ödeme</span>
                         {onlinePromoActive && onlineMarketingLine && (
-                          <span className="rounded-full bg-[#2d6a2e] px-2.5 py-0.5 text-[11px] font-bold text-white">
-                            %{Number.isInteger(onlinePromoPercent) ? onlinePromoPercent : onlinePromoPercent} online indirim
+                          <span className="rounded-full bg-[#C55A19] px-2.5 py-1 text-xs font-bold text-white">
+                            %{Number.isInteger(onlinePromoPercent) ? onlinePromoPercent : onlinePromoPercent} online kart indirimi
                           </span>
                         )}
                       </div>
@@ -1080,11 +1172,18 @@ export default function CheckoutPage() {
                       {formData.paymentMethod === 'siteden-odeme' &&
                         onlinePromoActive &&
                         orderTotals.onlinePaymentDiscountPercent > 0 && (
-                          <p className="mt-2 text-sm font-semibold text-[#2d6a2e]">
-                            Online ödeme indirimi: −{formatPrice(onlinePaymentDiscountAmount)} ₺
-                            {onlinePaymentDiscountAmount > 0.005
-                              ? ` (ödenecek: ${formatPrice(total)} ₺)`
-                              : ''}
+                          <p className="mt-2 text-sm text-[#242424]">
+                            Online ödeme indirimi:{' '}
+                            <span className="retail-discount">
+                              −{formatPrice(onlinePaymentDiscountAmount)} ₺
+                            </span>
+                            {onlinePaymentDiscountAmount > 0.005 && (
+                              <>
+                                {' '}
+                                (ödenecek:{' '}
+                                <span className="retail-amount-total">{formatPrice(total)} ₺</span>)
+                              </>
+                            )}
                           </p>
                         )}
                     </div>
@@ -1100,19 +1199,19 @@ export default function CheckoutPage() {
                       className={radioClass}
                     />
                     <div className="min-w-0 flex-1">
-                      <span className="font-semibold text-[#242424]">Kapıda Ödeme</span>
+                      <span className="font-extrabold text-[#111111]">Kapıda Ödeme</span>
                       <p className="mt-1 text-sm text-[#242424]/70">
                         Ödemenizi teslimat sırasında kargo görevlisine nakit veya kredi kartı ile yapabilirsiniz.
                       </p>
                       {formData.paymentMethod === 'kapida-odeme' && (
                         <div className="mt-3 space-y-2">
-                          <p className="text-sm font-medium text-[#242424]">Kapıda tahsilat şekli</p>
+                          <p className="text-sm font-extrabold text-[#111111]">Kapıda tahsilat şekli</p>
                           <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:gap-3">
                             <label
                               className={`inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 text-sm ${
                                 formData.codPaymentType === 'cash'
-                                  ? 'border-[#35452E] bg-white font-semibold text-[#35452E]'
-                                  : 'border-[#E8E2D8] bg-white/60 text-[#242424]'
+                                  ? 'border-[#35452E] bg-white font-extrabold text-[#111111]'
+                                  : 'border-[#E8E2D8] bg-white/60 font-extrabold text-[#111111]'
                               }`}
                             >
                               <input
@@ -1128,8 +1227,8 @@ export default function CheckoutPage() {
                             <label
                               className={`inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 text-sm ${
                                 formData.codPaymentType === 'card'
-                                  ? 'border-[#35452E] bg-white font-semibold text-[#35452E]'
-                                  : 'border-[#E8E2D8] bg-white/60 text-[#242424]'
+                                  ? 'border-[#35452E] bg-white font-extrabold text-[#111111]'
+                                  : 'border-[#E8E2D8] bg-white/60 font-extrabold text-[#111111]'
                               }`}
                             >
                               <input
@@ -1162,7 +1261,7 @@ export default function CheckoutPage() {
                       onChange={handleInputChange}
                       className="mt-1 h-4 w-4 shrink-0 rounded text-[#35452E] focus:ring-[#35452E]"
                     />
-                    <span className="text-sm text-[#242424]">
+                    <span className="text-sm font-extrabold text-[#111111]">
                       <Link
                         href="/mesafeli-satis-sozlesmesi"
                         target="_blank"
@@ -1188,7 +1287,7 @@ export default function CheckoutPage() {
                       onChange={handleInputChange}
                       className="mt-1 h-4 w-4 shrink-0 rounded text-[#35452E] focus:ring-[#35452E]"
                     />
-                    <span className="text-sm text-[#242424]">
+                    <span className="text-sm font-extrabold text-[#111111]">
                       <Link
                         href="/kvkk"
                         target="_blank"

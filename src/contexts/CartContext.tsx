@@ -21,6 +21,7 @@ import {
   mergeCartItemsWithFreshAddons,
 } from '@/lib/custom-box/fresh-addon-cart';
 import { sendGa4AddToCart, tryGa4 } from '@/lib/analytics/ga4-ecommerce';
+import { trackRetailAddToCart } from '@/lib/analytics/track-retail-add-to-cart';
 import {
   metaContentIdsFromCustomBoxLines,
   metaUniqueContentIds,
@@ -142,27 +143,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       ];
     });
 
-    if (product?.id && product?.name && typeof product.price === 'number') {
-      const eventId = buildMetaEventId(
-        META_EVENT_NAMES.ADD_TO_CART,
-        `${product.id}_${Date.now()}`
-      );
-      trackBrowserEvent(META_EVENT_NAMES.ADD_TO_CART, eventId, {
-        content_ids: [product.id],
-        content_name: product.name,
-        content_type: 'product',
-        value: product.price * quantityAdded,
-        currency: 'TRY',
-      });
-      tryGa4((gtag) => {
-        sendGa4AddToCart(gtag, {
-          itemId: product.id,
-          itemName: product.name,
-          price: product.price,
-          quantity: quantityAdded,
-        });
-      });
-    }
+    trackRetailAddToCart(product, quantityAdded);
 
     if (emptyBefore) {
       setIsMiniCartOpen(true);

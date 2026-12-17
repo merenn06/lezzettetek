@@ -45,13 +45,13 @@ describe('buildWhatsappCartMessage', () => {
   it('multi product free shipping', () => {
     const text = buildWhatsappCartMessage({
       items: [
-        { name: 'Ürün A', quantity: 2, unitPrice: 500 },
+        { name: 'Ürün A', quantity: 2, unitPrice: 755 },
         { name: 'Ürün B', quantity: 1, unitPrice: 990 },
       ],
       customBoxes: [],
     });
     assert.match(text, /Kargo: Ücretsiz/);
-    assert.match(text, /1.990,00 TL/);
+    assert.match(text, /2.500,00 TL/);
   });
 
   it('custom box included', () => {

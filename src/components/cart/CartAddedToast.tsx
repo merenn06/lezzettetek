@@ -45,9 +45,6 @@ export default function CartAddedToast() {
       {singlePack && !freeShipping ? (
         <>
           <p className="text-center text-sm font-semibold">Kampanya paketiniz sepete eklendi.</p>
-          <p className="mt-1 text-center text-xs leading-snug text-white/90">
-            Bir paket daha seçin, ücretsiz kargodan yararlanın!
-          </p>
         </>
       ) : (
         <p className="text-center text-sm font-semibold">Ürün sepetinize eklendi</p>

@@ -109,9 +109,9 @@ describe('iyzico basket — özel kutu', () => {
       onlineSettings: LIVE_ON,
     });
 
-    assert.equal(totals.shippingFee, 0);
+    assert.equal(totals.shippingFee, 100);
     assert.equal(totals.onlinePaymentDiscountAmount, 61.94);
-    assert.equal(totals.total, 2002.76);
+    assert.equal(totals.total, 2102.76);
 
     const basket = buildIyzicoCheckoutBasket({
       orderItems: items,

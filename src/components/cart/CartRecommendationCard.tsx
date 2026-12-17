@@ -41,7 +41,7 @@ export default function CartRecommendationCard({
         )}
       </Link>
 
-      <Link href={href} className="mt-2 line-clamp-2 min-h-[2.5rem] text-xs font-semibold leading-snug text-[#242424] hover:text-[#35452E]">
+      <Link href={href} className="retail-product-name mt-2 line-clamp-2 min-h-[2.5rem] text-xs leading-snug hover:text-[#35452E]">
         {product.name}
       </Link>
 
@@ -49,12 +49,12 @@ export default function CartRecommendationCard({
         <p className="mt-1 text-[10px] font-semibold leading-snug text-[#35452E]">Kargo bedava!</p>
       )}
 
-      <p className="mt-1 text-sm font-bold tabular-nums text-[#35452E]">{formatPrice(product.price)} ₺</p>
+      <p className="retail-amount mt-1 text-sm">{formatPrice(product.price)} ₺</p>
 
       <button
         type="button"
         onClick={onAdd}
-        className="mt-2 inline-flex min-h-[36px] w-full items-center justify-center gap-1 rounded-md bg-[#35452E] text-xs font-semibold text-white transition-colors hover:bg-[#2a3724]"
+        className="btn-retail-add mt-2 inline-flex min-h-[36px] w-full items-center justify-center gap-1 rounded-md text-xs transition-colors"
         aria-label={`${product.name} sepete ekle`}
       >
         <Plus className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden />

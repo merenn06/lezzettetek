@@ -24,7 +24,8 @@ describe('checkout API — client price spoofing', () => {
 
     assert.ok(spoofed.total < 150);
     assert.equal(trusted.onlinePaymentDiscountAmount, 59.7);
-    assert.equal(trusted.total, 1930.3);
+    assert.equal(trusted.shippingFee, 100);
+    assert.equal(trusted.total, 2030.3);
     assert.notEqual(spoofed.total, trusted.total);
   });
 

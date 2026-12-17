@@ -86,11 +86,11 @@ describe('iyzico pozitif sepet — senaryo matrisi', () => {
     assert.equal(basket.basketSum, totals.total);
   });
 
-  it('1990 TL ücretsiz kargo', () => {
-    const items = [{ id: 'r1', product_id: 'p1', price: 1990 }];
-    const { totals, basket } = buildBasketForSubtotal(1990, items);
+  it('2500 TL ücretsiz kargo', () => {
+    const items = [{ id: 'r1', product_id: 'p1', price: 2500 }];
+    const { totals, basket } = buildBasketForSubtotal(2500, items);
     assert.equal(totals.shippingFee, 0);
-    assert.equal(totals.total, 1930.3);
+    assert.equal(totals.total, 2425);
     assert.equal(basket.basketItems.length, 1);
     assert.ok(Number(basket.basketItems[0].price) > 0);
   });
@@ -132,7 +132,7 @@ describe('kampanya + kutu + snapshot bekleyen sipariş', () => {
         payment_method: 'iyzico',
         online_payment_discount_percent: 3,
         online_payment_discount_amount: 61.94,
-        total_price: 2002.76,
+        total_price: 2102.76,
       },
       onlineSettings: UNLIMITED,
     });
@@ -144,14 +144,14 @@ describe('kampanya + kutu + snapshot bekleyen sipariş', () => {
       ]),
       boxLabels: new Map([['box-1', 'Kutu']]),
       totals,
-      payableTotal: 2002.76,
+      payableTotal: 2102.76,
     });
-    assert.equal(totals.total, 2002.76);
+    assert.equal(totals.total, 2102.76);
     for (const row of basket.basketItems) {
       assert.ok(Number(row.price) > 0, row.id);
     }
     assert.ok(!basket.basketItems.some((r) => r.id === 'online-payment-discount'));
-    assert.equal(basket.basketSum, 2002.76);
+    assert.equal(basket.basketSum, 2102.76);
     void subtotal;
   });
 

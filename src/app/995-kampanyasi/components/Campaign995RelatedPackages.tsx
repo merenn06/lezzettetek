@@ -8,6 +8,8 @@ import { campaign995DetailPath } from '@/lib/campaign995/packages';
 import { formatCampaignPackagePrice } from '@/lib/campaign995/package-display-title';
 import { resolveCampaign995ImageUrl } from '@/lib/campaign995/resolve-image-url';
 import type { Campaign995PackageView } from '@/types/campaign995-package';
+import BuyNowButton from '@/components/cart/BuyNowButton';
+import { useBuyNow } from '@/hooks/useBuyNow';
 
 type Campaign995RelatedPackagesProps = {
   packages: Campaign995PackageView[];
@@ -53,6 +55,7 @@ export default function Campaign995RelatedPackages({ packages }: Campaign995Rela
 
 function RelatedPackageCard({ pkg }: { pkg: Campaign995PackageView }) {
   const { addItem } = useCart();
+  const { buyNow, pendingProductId } = useBuyNow();
   const [imageFailed, setImageFailed] = useState(false);
   const imageSrc = resolveCampaign995ImageUrl(
     pkg.slug,
@@ -91,27 +94,43 @@ function RelatedPackageCard({ pkg }: { pkg: Campaign995PackageView }) {
         ) : null}
         {productName ? (
           <Link href={campaign995DetailPath(pkg.slug)} className="mt-0.5 block flex-1">
-            <h3 className="line-clamp-2 text-xs font-semibold leading-snug text-[#242424] hover:text-[#35452E] md:text-[13px]">
+            <h3 className="retail-product-name line-clamp-2 text-xs leading-snug hover:text-[#35452E] md:text-[13px]">
               {productName}
             </h3>
           </Link>
         ) : null}
-        <p className="mt-1.5 text-sm font-bold text-[#242424] md:text-base">
+        <p className="retail-amount mt-1.5 text-sm md:text-base">
           {formatCampaignPackagePrice(pkg.price)} ₺
         </p>
-        <button
-          type="button"
-          disabled={!inStock}
-          onClick={() =>
-            addItem({
-              ...pkg.cartProduct,
-              image_url: pkg.cartProduct.image_url || pkg.image || '',
-            })
-          }
-          className="mt-2 flex min-h-[40px] w-full items-center justify-center rounded-lg bg-[#35452E] px-2 text-xs font-semibold text-white transition-colors hover:bg-[#2a3724] disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
-        >
-          Sepete Ekle
-        </button>
+        <div className="mt-2 flex flex-col gap-2">
+          <BuyNowButton
+            disabled={!inStock}
+            pending={pendingProductId === pkg.cartProduct.id}
+            onClick={() =>
+              buyNow(
+                {
+                  ...pkg.cartProduct,
+                  image_url: pkg.cartProduct.image_url || pkg.image || '',
+                },
+                1
+              )
+            }
+            className="min-h-[40px] px-2 text-xs md:text-sm"
+          />
+          <button
+            type="button"
+            disabled={!inStock}
+            onClick={() =>
+              addItem({
+                ...pkg.cartProduct,
+                image_url: pkg.cartProduct.image_url || pkg.image || '',
+              })
+            }
+            className="btn-retail-add flex min-h-[40px] w-full items-center justify-center rounded-lg px-2 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
+          >
+            Sepete Ekle
+          </button>
+        </div>
       </div>
     </article>
   );

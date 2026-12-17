@@ -37,12 +37,12 @@ describe('shipping_fee snapshot (0 / 100)', () => {
   });
 
   it('ücretsiz kargolu yeni sipariş', () => {
-    const t = totals(1990, 'iyzico');
+    const t = totals(2500, 'iyzico');
     assert.equal(t.shippingFee, 0);
-    const summary = buildOrderFinancialSummaryFromTotals(t, 1990);
+    const summary = buildOrderFinancialSummaryFromTotals(t, 2500);
     assert.equal(summary.shippingFee, 0);
     assert.equal(formatShippingFeeLabel(0), 'Ücretsiz Kargo');
-    assert.equal(summary.grandTotal, 1990);
+    assert.equal(summary.grandTotal, 2500);
   });
 });
 

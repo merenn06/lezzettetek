@@ -148,7 +148,7 @@ export function mapCostSettingsRow(row: Record<string, unknown>): CustomBoxCostS
     shippingCod6: Number(row.shipping_cod_6 ?? 240),
     shippingCod12: Number(row.shipping_cod_12 ?? 300),
     customerShippingFee: Number(row.customer_shipping_fee ?? 100),
-    freeShippingThreshold: Number(row.free_shipping_threshold ?? 1990),
+    freeShippingThreshold: Number(row.free_shipping_threshold ?? FREE_SHIPPING_THRESHOLD),
   };
 }
 

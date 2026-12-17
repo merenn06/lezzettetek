@@ -22,8 +22,7 @@ export default function Campaign995Conditions() {
         <li>Liste fiyatı kampanya paketi başına {priceLabel} TL&apos;dir (KDV dahil kampanya fiyatı).</li>
         <li>Paket içi adetler ürün kartlarında belirtilmiştir; stoklar tükenene kadar geçerlidir.</li>
         <li>
-          Ürün bedeli {thresholdLabel} TL ve üzerinde standart ücretsiz kargo eşiği geçerlidir (iki adet {priceLabel} TL
-          paket bu eşiği karşılar).
+          Ürün bedeli {thresholdLabel} TL ve üzerinde standart ücretsiz kargo eşiği geçerlidir.
         </li>
         <li>Ödeme: iyzico ile online kart veya kapıda nakit/POS.</li>
         <li>Kampanya paketleri perakende mağaza sepeti ve ödeme akışıyla aynı altyapı üzerinden işlenir.</li>

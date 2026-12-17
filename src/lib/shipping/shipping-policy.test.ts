@@ -30,9 +30,9 @@ describe('retail shipping policy matrix', () => {
     { subtotal: 995, shipping: 100, total: 1095 },
     { subtotal: 1500, shipping: 100, total: 1600 },
     { subtotal: 1989, shipping: 100, total: 2089 },
-    { subtotal: 1989.99, shipping: 100, total: 2089.99 },
-    { subtotal: 1990, shipping: 0, total: 1990 },
-    { subtotal: 1990.01, shipping: 0, total: 1990.01 },
+    { subtotal: 2499, shipping: 100, total: 2599 },
+    { subtotal: 2500, shipping: 0, total: 2500 },
+    { subtotal: 2501, shipping: 0, total: 2501 },
   ];
 
   for (const { subtotal, shipping, total } of cases) {
@@ -44,17 +44,26 @@ describe('retail shipping policy matrix', () => {
     });
   }
 
-  it('2×995 TL kampanya paketi → ücretsiz kargo', () => {
+  it('2×995 TL kampanya paketi eşiğin altında 100 TL kargo öder', () => {
     const subtotal = 995 * 2;
-    assert.equal(subtotal, FREE_SHIPPING_THRESHOLD);
+    assert.ok(subtotal < FREE_SHIPPING_THRESHOLD);
+    assert.equal(calculateShipping(subtotal), BASE_SHIPPING_FEE);
+    assert.equal(computeOrderTotals({ productSubtotal: subtotal }).total, 2090);
+  });
+
+  it('3×995 TL kampanya paketi ücretsiz kargo eşiğini geçer', () => {
+    const subtotal = 995 * 3;
+    assert.ok(subtotal >= FREE_SHIPPING_THRESHOLD);
     assert.equal(calculateShipping(subtotal), 0);
-    assert.equal(computeOrderTotals({ productSubtotal: subtotal }).total, 1990);
+    assert.equal(computeOrderTotals({ productSubtotal: subtotal }).shippingFee, 0);
   });
 
   it('progress helpers at representative amounts', () => {
-    assert.equal(remainingForFreeShipping(995), 995);
-    assert.equal(remainingForFreeShipping(1500), 490);
-    assert.equal(remainingForFreeShipping(1990), 0);
+    assert.equal(remainingForFreeShipping(995), 1505);
+    assert.equal(remainingForFreeShipping(1500), 1000);
+    assert.equal(remainingForFreeShipping(2499), 1);
+    assert.equal(remainingForFreeShipping(2500), 0);
+    assert.equal(remainingForFreeShipping(2501), 0);
   });
 });
 
@@ -70,11 +79,11 @@ describe('payment methods share shipping (online teşvik kapalı)', () => {
     }
   });
 
-  it('1990 TL: tüm yöntemlerde ücretsiz kargo', () => {
+  it('2500 TL: tüm yöntemlerde ücretsiz kargo', () => {
     for (const method of ['iyzico', 'havale', 'kapida'] as const) {
-      const t = totalsAt(1990, method);
+      const t = totalsAt(2500, method);
       assert.equal(t.shippingFee, 0);
-      assert.equal(t.total, 1990);
+      assert.equal(t.total, 2500);
     }
   });
 });
@@ -89,9 +98,9 @@ describe('mixed cart composition', () => {
   });
 
   it('ürün + kutu toplamı ücretsiz kargo (üst eşik)', () => {
-    const t = computeOrderTotals({ productSubtotal: 1200 + 850 });
+    const t = computeOrderTotals({ productSubtotal: 1600 + 900 });
     assert.equal(t.shippingFee, 0);
-    assert.equal(t.total, 2050);
+    assert.equal(t.total, 2500);
   });
 
   it('yalnızca kutu — eşik altı', () => {
@@ -101,8 +110,8 @@ describe('mixed cart composition', () => {
 });
 
 describe('free shipping lost when item removed', () => {
-  it('1990 → 995 after removal charges shipping again', () => {
-    const before = computeOrderTotals({ productSubtotal: 1990 });
+  it('2500 → 995 after removal charges shipping again', () => {
+    const before = computeOrderTotals({ productSubtotal: 2500 });
     assert.equal(before.shippingFee, 0);
 
     const after = computeOrderTotals({ productSubtotal: 995 });
@@ -113,7 +122,7 @@ describe('free shipping lost when item removed', () => {
 
 describe('client cannot lower shipping via spoofed subtotal', () => {
   it('attacker subtotal ignored when server uses trusted DB amount', () => {
-    const trustedSubtotal = 1990;
+    const trustedSubtotal = 2500;
     const spoofedSubtotal = 1;
 
     const trusted = computeOrderTotals({ productSubtotal: trustedSubtotal });
@@ -126,7 +135,7 @@ describe('client cannot lower shipping via spoofed subtotal', () => {
 });
 
 describe('Yurtiçi kapıda tahsilat (orders.total_price)', () => {
-  it('995 kampanya + taze + özel kutu — online indirim yok, ücretsiz kargo', () => {
+  it('995 kampanya + taze + özel kutu — 2.500 altı, 100 TL kargo', () => {
     const productSubtotal = 995 + 500 + 569.7;
     const t = computeOrderTotals({
       productSubtotal,
@@ -134,8 +143,8 @@ describe('Yurtiçi kapıda tahsilat (orders.total_price)', () => {
       isCod: true,
       onlinePaymentDiscountPercent: 0,
     });
-    assert.equal(t.shippingFee, 0);
-    assert.equal(t.total, 2064.7);
+    assert.equal(t.shippingFee, 100);
+    assert.equal(t.total, 2164.7);
   });
 
   it('alt eşik karışık sepet + 100 TL kargo', () => {
@@ -172,13 +181,13 @@ describe('whatsapp cart message totals', () => {
     assert.match(text, /Kargo: 100,00 TL/);
   });
 
-  it('2×995 kampanya: ücretsiz kargo', () => {
+  it('2×995 kampanya: 100 TL kargo', () => {
     const text = buildWhatsappCartMessage({
       items: [{ name: '995 Paket', quantity: 2, unitPrice: 995 }],
       customBoxes: [],
     });
-    assert.match(text, /Kargo: Ücretsiz/);
-    assert.match(text, /1.990,00 TL/);
+    assert.match(text, /Kargo: 100,00 TL/);
+    assert.match(text, /2.090,00 TL/);
   });
 });
 

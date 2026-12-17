@@ -111,7 +111,7 @@ export default function OnlinePaymentDiscountNotice({
       {showSavings && typeof savingsAmount === 'number' && savingsAmount > 0.005 && (
         <p className="mt-1 text-[#242424]/90">
           Online kartla ödeyerek{' '}
-          <span className="text-sm font-bold text-[#2d6a2e]">
+          <span className="retail-discount text-sm">
             {formatTurkishLira(savingsAmount)}
           </span>{' '}
           indirim kazanabilirsiniz.

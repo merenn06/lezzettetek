@@ -47,12 +47,12 @@ export default function ProductDetailOnlinePaymentAdvantage({
           </span>
         )}
       </p>
-      <p className="mt-1 text-2xl font-bold tracking-tight text-[#35452E]" aria-live="polite">
+      <p className="retail-amount mt-1 text-2xl tracking-tight" aria-live="polite">
         {formatTurkishLira(payAmount)}
       </p>
       <p className="mt-1 text-sm text-[#242424]/90" aria-live="polite">
         Ürün tutarı için online kartla ödeyerek{' '}
-        <span className="font-semibold text-[#35452E]">{formatTurkishLira(savings)}</span> tasarruf
+        <span className="retail-discount">{formatTurkishLira(savings)}</span> tasarruf
         edin. Kargo ücreti ödeme adımında hesaplanır.
       </p>
     </div>

@@ -53,16 +53,16 @@ export default function CartLineItem({
         <div className="flex items-start justify-between gap-2">
           <Link
             href={productHref}
-            className="break-words pr-1 text-[15px] font-semibold leading-snug text-[#242424] hover:text-[#35452E] md:text-base"
+            className="retail-product-name break-words pr-1 text-[15px] leading-snug hover:text-[#35452E] md:text-base"
           >
             {product.name}
           </Link>
-          <p className="shrink-0 text-base font-bold tabular-nums text-[#35452E]">
+          <p className="retail-amount shrink-0 text-base">
             {formatPrice(lineTotal)} ₺
           </p>
         </div>
-        <p className="mt-0.5 text-xs text-[#242424]/70 md:text-sm">
-          Birim: {formatPrice(unitPrice)} ₺
+        <p className="mt-0.5 text-xs text-[#242424] md:text-sm">
+          Birim: <span className="retail-amount">{formatPrice(unitPrice)} ₺</span>
         </p>
 
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">

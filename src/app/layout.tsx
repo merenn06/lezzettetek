@@ -20,13 +20,13 @@ import GoogleAdsConsentSync from "@/components/analytics/GoogleAdsConsentSync";
 import MarketingAttributionTracker from "@/components/analytics/MarketingAttributionTracker";
 
 const playfair = Playfair_Display({
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"],
   variable: "--font-playfair",
   display: "swap",
 });
 
 const inter = Inter({
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"],
   variable: "--font-inter",
   display: "swap",
 });
@@ -59,7 +59,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="tr" className={`${playfair.variable} ${inter.variable}`}>
-      <body className="flex flex-col min-h-screen font-sans">
+      <body className="flex min-h-screen flex-col">
         {/* Google tag (gtag.js) */}
         <Script
           src="https://www.googletagmanager.com/gtag/js?id=G-P70KBVS3CT"

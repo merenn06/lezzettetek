@@ -16,6 +16,8 @@ import ProductDetailOnlinePaymentAdvantage from '@/components/urunlerimiz/produc
 import ProductDetailTrustInfo from '@/components/urunlerimiz/product-detail/ProductDetailTrustInfo';
 import ProductDetailInfoAccordion from '@/components/urunlerimiz/product-detail/ProductDetailInfoAccordion';
 import ProductDetailRelatedProducts from '@/components/urunlerimiz/product-detail/ProductDetailRelatedProducts';
+import BuyNowButton from '@/components/cart/BuyNowButton';
+import { useBuyNow } from '@/hooks/useBuyNow';
 
 type ProductDetailClientProps = {
   product: Product;
@@ -24,6 +26,7 @@ type ProductDetailClientProps = {
 
 export default function ProductDetailClient({ product, relatedProducts }: ProductDetailClientProps) {
   const { addItem } = useCart();
+  const { buyNow, pendingProductId } = useBuyNow();
   const { triggerAnimation } = useFlyToCart();
   const [quantity, setQuantity] = useState(1);
 
@@ -138,7 +141,7 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
               <p className="text-sm font-semibold uppercase tracking-wide text-[#35452E]">{categoryName}</p>
             )}
 
-            <h1 className="font-playfair mt-1 text-[1.625rem] font-semibold leading-tight text-[#242424] md:text-[2.125rem] lg:text-4xl">
+            <h1 className="retail-product-name font-playfair mt-1 text-[1.625rem] leading-tight md:text-[2.125rem] lg:text-4xl">
               {product.name}
             </h1>
 
@@ -161,11 +164,11 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
             {hasPrice && (
               <div className="mt-4 space-y-1">
                 {hasDiscount && (
-                  <p className="text-lg text-[#242424]/50 line-through md:text-xl">
+                  <p className="retail-amount-compare text-lg md:text-xl">
                     {formatPrice(compareAt!)} ₺
                   </p>
                 )}
-                <p className="text-3xl font-bold tracking-tight text-[#35452E] md:text-4xl">
+                <p className="retail-amount text-3xl tracking-tight md:text-4xl">
                   {formatPrice(product.price)} ₺
                 </p>
                 {product.unit_price_text?.trim() && (
@@ -211,11 +214,18 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
                   </button>
                 </div>
 
+                <div className="flex min-w-0 flex-1 flex-col gap-3">
+                <BuyNowButton
+                  size="detail"
+                  disabled={!inStock}
+                  pending={pendingProductId === product.id}
+                  onClick={() => buyNow(product, quantity)}
+                />
                 <button
                   type="button"
                   onClick={handleAddToCart}
                   disabled={!inStock}
-                  className="flex min-h-[48px] flex-1 items-center justify-center gap-2.5 rounded-lg bg-[#35452E] px-5 text-base font-semibold text-white transition-colors hover:bg-[#2a3724] disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#35452E] focus-visible:ring-offset-2"
+                  className="btn-retail-add flex min-h-[48px] w-full items-center justify-center gap-2.5 rounded-lg px-5 text-base transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#35452E] focus-visible:ring-offset-2"
                 >
                   <svg className="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
                     <path
@@ -226,6 +236,7 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
                   </svg>
                   Sepete Ekle
                 </button>
+                </div>
               </div>
 
               <ProductDetailTrustInfo />

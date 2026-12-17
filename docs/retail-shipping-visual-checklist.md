@@ -1,6 +1,6 @@
 # Perakende kargo politikası — görsel manuel kontrol listesi
 
-Yeni politika: **100 TL** standart kargo, **1.990 TL** ve üzeri ücretsiz kargo (sipariş başına tek tahsilat).
+Yeni politika: **100 TL** standart kargo, **2.500 TL** ve üzeri ücretsiz kargo (sipariş başına tek tahsilat).
 
 Bu listedeki dosyalar **otomatik taranmadı**; piksel üzerinde eski ifadeler (ör. 750 TL ücretsiz, 150 TL kargo, tek pakette ücretsiz kargo) olabilir. Tasarım aşamasında **manuel** güncellenecek.
 

@@ -60,8 +60,105 @@
     0 0 16px rgba(251, 146, 60, 0.28);
 }
 
+@keyframes shipping-banner-blink {
+  0%,
+  100% {
+    background-color: #000000;
+  }
+  50% {
+    background-color: #d00000;
+  }
+}
+
+.shipping-banner-blink {
+  background-color: #000000;
+  animation: shipping-banner-blink 1.8s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .campaign-nav-cta-glow {
     animation: none;
+  }
+
+  .shipping-banner-blink {
+    animation: none;
+    background-color: #d00000;
+  }
+}
+
+/* Perakende alışveriş ve ödeme: ortak fiyat ve buton standardı.
+   Inter değişken fontu 600–900 aralığını destekler. */
+@layer components {
+  .retail-amount,
+  .retail-amount-total,
+  .retail-amount-compare,
+  .retail-amount-on-dark,
+  .retail-amount-on-dark-total,
+  .retail-discount {
+    font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .retail-amount {
+    font-weight: 800;
+    color: #111111;
+  }
+
+  .retail-amount-total {
+    font-weight: 900;
+    color: #111111;
+  }
+
+  .retail-amount-compare {
+    font-weight: 600;
+    color: #111111;
+    text-decoration: line-through;
+  }
+
+  .retail-amount-on-dark {
+    font-weight: 800;
+    color: #ffffff;
+  }
+
+  .retail-amount-on-dark-total {
+    font-weight: 900;
+    color: #ffffff;
+  }
+
+  .retail-discount {
+    font-weight: 800;
+    color: #1b4332;
+  }
+
+  .retail-product-name {
+    font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+    font-weight: 600;
+    color: #111111;
+  }
+
+  .btn-retail-buy {
+    background-color: #c55a19;
+    color: #ffffff;
+    font-weight: 600;
+  }
+
+  .btn-retail-buy:hover:not(:disabled) {
+    background-color: #a34b14;
+  }
+
+  .btn-retail-add {
+    background-color: #35452e;
+    color: #ffffff;
+    font-weight: 600;
+  }
+
+  .btn-retail-add:hover:not(:disabled) {
+    background-color: #2a3724;
+  }
+
+  .btn-retail-back {
+    background-color: #ffffff;
+    color: #242424;
+    font-weight: 600;
   }
 }

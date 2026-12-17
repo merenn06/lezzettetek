@@ -5,6 +5,7 @@ import FreeShippingProgressBar from '@/components/cart/FreeShippingProgressBar';
 import CartTotalsBreakdown from '@/components/cart/CartTotalsBreakdown';
 import CartWhatsAppSupport from '@/components/whatsapp/CartWhatsAppSupport';
 import OnlinePaymentDiscountNotice from '@/components/payment/OnlinePaymentDiscountNotice';
+import { clearBuyNowSession } from '@/lib/cart/buy-now-session';
 
 type CartOrderSummaryPanelProps = {
   subtotal: number;
@@ -68,7 +69,8 @@ export default function CartOrderSummaryPanel({
         <>
           <Link
             href="/checkout"
-            className="mt-5 flex min-h-[48px] w-full items-center justify-center rounded-lg bg-[#35452E] text-base font-semibold text-white transition-colors hover:bg-[#2a3724]"
+            onClick={() => clearBuyNowSession()}
+            className="btn-retail-buy mt-5 flex min-h-[48px] w-full items-center justify-center rounded-lg text-base transition-colors"
           >
             Alışverişi Tamamla
           </Link>

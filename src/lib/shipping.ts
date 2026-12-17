@@ -2,7 +2,22 @@
  * Perakende kargo ücreti — tüm UI ve sunucu hesapları bu modülü kullanır.
  */
 export const BASE_SHIPPING_FEE = 100.0;
-export const FREE_SHIPPING_THRESHOLD = 1990.0;
+/** Müşteri kargo ücreti için tek eşik. Sepet, checkout ve sipariş API bu sabiti kullanır. */
+export const FREE_SHIPPING_THRESHOLD = 2500.0;
+
+/** 2500 → "2.500" (ortam diline bağlı kalmadan) */
+export function formatFreeShippingThresholdLabel(
+  amount: number = FREE_SHIPPING_THRESHOLD
+): string {
+  const rounded = Math.round(amount);
+  const digits = String(Math.abs(rounded));
+  const grouped = digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return rounded < 0 ? `-${grouped}` : grouped;
+}
+
+export function formatFreeShippingAnnouncement(): string {
+  return `${formatFreeShippingThresholdLabel()} TL VE ÜZERİ KARGO BEDAVA!`;
+}
 
 /** Kapıda ödeme hizmet bedeli (TL). Ürün + kargo dışında ek ücret yok. */
 export const COD_FEE = 0;

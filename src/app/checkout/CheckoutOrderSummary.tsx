@@ -149,7 +149,7 @@ export default function CheckoutOrderSummary({
         )}
         <div className="flex items-center justify-between gap-3 border-t border-[#E8E2D8] pt-4">
           <span className="text-base font-semibold text-[#242424]">Ödenecek tutar</span>
-          <span className="font-playfair text-2xl font-bold tabular-nums text-[#35452E] md:text-[1.65rem]">
+          <span className="retail-amount-total text-2xl md:text-[1.65rem]">
             {formatPrice(total)} ₺
           </span>
         </div>
@@ -210,13 +210,13 @@ export default function CheckoutOrderSummary({
           form="checkout-form"
           onClick={onSubmitClick}
           disabled={isSubmitting}
-          className="flex min-h-[48px] w-full items-center justify-center rounded-lg bg-[#35452E] text-base font-semibold text-white transition-colors hover:bg-[#2a3724] disabled:cursor-not-allowed disabled:opacity-50"
+          className="btn-retail-buy flex min-h-[48px] w-full items-center justify-center rounded-lg text-base transition-colors disabled:cursor-not-allowed disabled:opacity-50"
         >
           {submitLabel}
         </button>
         <Link
           href="/cart"
-          className="flex min-h-[48px] w-full items-center justify-center rounded-lg border border-[#E8E2D8] bg-white text-center text-sm font-semibold text-[#242424] transition-colors hover:bg-white/90"
+          className="btn-retail-back flex min-h-[48px] w-full items-center justify-center rounded-lg border border-[#E8E2D8] text-center text-sm transition-colors hover:bg-white/90"
         >
           Sepete Geri Dön
         </Link>
@@ -263,7 +263,7 @@ function CheckoutSummaryLine({
       </Link>
       <div className="min-w-0 flex-1">
         <p
-          className={`font-semibold leading-snug text-[#242424] ${
+          className={`retail-product-name leading-snug ${
             compact ? 'line-clamp-2 text-[13px]' : 'line-clamp-3 text-sm'
           }`}
         >
@@ -271,7 +271,7 @@ function CheckoutSummaryLine({
         </p>
         <div className="mt-0.5 flex items-baseline justify-between gap-2 text-xs text-[#242424]/75">
           <span>Adet: {quantity}</span>
-          <span className="text-sm font-bold tabular-nums text-[#35452E]">
+          <span className="retail-amount text-sm">
             {formatPrice(unit * quantity)} ₺
           </span>
         </div>
@@ -283,7 +283,6 @@ function CheckoutSummaryLine({
 function Row({
   label,
   value,
-  emphasize,
   accentGreen,
 }: {
   label: string;
@@ -293,11 +292,9 @@ function Row({
 }) {
   return (
     <div className="flex items-center justify-between gap-2">
-      <span className={accentGreen ? 'text-[#2d6a2e]' : undefined}>{label}</span>
+      <span className={accentGreen ? 'retail-discount' : undefined}>{label}</span>
       <span
-        className={`font-semibold tabular-nums ${
-          accentGreen ? 'text-[#2d6a2e]' : emphasize ? 'text-[#35452E]' : 'text-[#242424]'
-        }`}
+        className={accentGreen ? 'retail-discount' : 'retail-amount'}
       >
         {value}
       </span>

@@ -14,7 +14,12 @@ const BASE_ITEMS = [
   { id: 'cod', label: 'Kapıda ödeme seçeneği' },
 ] as const;
 
-export default function StoreAdvantageStrip() {
+type StoreAdvantageStripProps = {
+  /** Ürünlerimiz bannerının altındaki şerit; ana sayfa varsayılan kargo metnini korur. */
+  shipLabel?: string;
+};
+
+export default function StoreAdvantageStrip({ shipLabel }: StoreAdvantageStripProps = {}) {
   const { active, marketingLine } = useOnlinePaymentDiscountConfig();
 
   return (
@@ -35,7 +40,7 @@ export default function StoreAdvantageStrip() {
         {BASE_ITEMS.slice(1).map((item) => (
           <li key={item.id} className="flex items-center gap-2 whitespace-nowrap">
             <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#35452E]" aria-hidden />
-            {item.label}
+            {item.id === 'ship' && shipLabel ? shipLabel : item.label}
           </li>
         ))}
       </ul>

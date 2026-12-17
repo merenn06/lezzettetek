@@ -153,20 +153,22 @@ export default function CartUpsellSuggestions({
               ) : null}
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-medium leading-snug text-[#242424]">{product.name}</p>
+              <p className="retail-product-name text-xs leading-snug">{product.name}</p>
               {productUnlocksFreeShipping(eligibleProductSubtotal, product.price) && (
                 <p className="mt-0.5 text-[10px] font-semibold leading-snug text-[#35452E]">
                   Bu ürünle kargo bedava!
                 </p>
               )}
-              <p className="mt-0.5 text-xs font-bold tabular-nums text-[#35452E]">
+              <p
+                className={`retail-amount mt-0.5 ${miniCart ? 'text-[13px]' : 'text-xs'}`}
+              >
                 {formatPrice(product.price)} ₺
               </p>
             </div>
             <button
               type="button"
               onClick={(e) => handleAdd(product, e)}
-              className={`shrink-0 rounded-md bg-[#35452E] font-semibold text-white transition-colors hover:bg-[#2a3724] ${
+              className={`btn-retail-add shrink-0 rounded-md transition-colors ${
                 miniCart ? 'min-h-[36px] self-center px-3 py-2 text-xs' : 'min-h-[32px] px-2.5 py-1.5 text-[11px]'
               }`}
             >

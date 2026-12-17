@@ -9,10 +9,13 @@ import { getProductDetailPath } from '@/lib/products/product-detail-path';
 import FreeShippingProgressBar from '@/components/cart/FreeShippingProgressBar';
 import CartUpsellSuggestions from '@/components/cart/CartUpsellSuggestions';
 import CartCustomBoxCard from '@/components/cart/CartCustomBoxCard';
-import CartTotalsBreakdown from '@/components/cart/CartTotalsBreakdown';
+import CartTotalsBreakdown, {
+  MiniCartOnlineAdvantage,
+} from '@/components/cart/CartTotalsBreakdown';
 import { useOnlinePaymentDiscountParams } from '@/components/payment/OnlinePaymentDiscountNotice';
 import { useCartOrderTotals } from '@/lib/cart/use-cart-order-totals';
 import CartWhatsAppSupport from '@/components/whatsapp/CartWhatsAppSupport';
+import { clearBuyNowSession } from '@/lib/cart/buy-now-session';
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -120,7 +123,7 @@ export default function MiniCart() {
       />
       <div
         ref={cartRef}
-        className="fixed inset-x-0 bottom-0 z-50 flex max-h-[90dvh] flex-col rounded-t-2xl border-t border-[#E8E2D8] bg-white md:inset-x-auto md:inset-y-0 md:right-0 md:max-h-[100dvh] md:w-full md:max-w-[min(100vw,460px)] md:rounded-none md:border-l md:border-t-0"
+        className="fixed inset-x-0 bottom-0 z-50 flex h-[90dvh] max-h-[90dvh] flex-col rounded-t-2xl border-t border-[#E8E2D8] bg-white md:inset-x-auto md:inset-y-0 md:right-0 md:h-auto md:max-h-[100dvh] md:w-full md:max-w-[min(100vw,460px)] md:rounded-none md:border-l md:border-t-0"
         role="dialog"
         aria-modal="true"
         aria-labelledby="mini-cart-title"
@@ -187,6 +190,7 @@ export default function MiniCart() {
                   box={box}
                   compact
                   showBoxContents
+                  priceClassName="retail-amount text-[15px]"
                   onRemove={() => removeCustomBox(box.id)}
                 />
               ))}
@@ -223,11 +227,11 @@ export default function MiniCart() {
                         <Link
                           href={productHref}
                           onClick={closeMiniCart}
-                          className="block break-words pr-6 text-sm font-semibold leading-snug text-[#242424] hover:text-[#35452E]"
+                          className="retail-product-name block break-words pr-6 text-sm leading-snug hover:text-[#35452E]"
                         >
                           {item.product.name}
                         </Link>
-                        <p className="mt-1 text-sm font-bold tabular-nums text-[#35452E]">
+                        <p className="retail-amount mt-1 text-[15px]">
                           {formatPrice(itemTotal)} ₺
                         </p>
                         <div
@@ -275,29 +279,39 @@ export default function MiniCart() {
         </div>
 
         {hasItems && (
-          <footer className="shrink-0 border-t border-[#E8E2D8] bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-5 md:py-4">
+          <footer className="sticky bottom-0 z-10 mt-auto shrink-0 border-t border-[#E8E2D8] bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(36,36,36,0.08)] md:px-5 md:py-4">
             <CartTotalsBreakdown
               productSubtotal={totalPrice}
               shippingFee={baseline.shippingFee}
               grandTotal={baseline.total}
-              onlineGrandTotal={online.total}
-              onlineSavings={onlineSavings}
               formatPrice={formatPrice}
               dense
               premium
+              drawer
+              showOnlineHint={false}
               totalLabel="Toplam tutar"
             />
             <Link
-              href="/cart"
-              onClick={closeMiniCart}
-              className="mt-3 flex min-h-[48px] w-full items-center justify-center rounded-lg bg-[#35452E] text-base font-semibold text-white transition-colors hover:bg-[#2a3724] md:mt-4"
+              href="/checkout"
+              onClick={() => {
+                clearBuyNowSession();
+                closeMiniCart();
+              }}
+              className="btn-retail-buy mt-3 flex min-h-[48px] w-full items-center justify-center rounded-lg text-base transition-colors md:mt-4"
             >
-              Sepeti Görüntüle
+              Sepeti Onayla
             </Link>
+            {onlineSavings > 0.005 && (
+              <MiniCartOnlineAdvantage
+                onlineSavings={onlineSavings}
+                onlineGrandTotal={online.total}
+                formatAmount={formatPrice}
+              />
+            )}
             <button
               type="button"
               onClick={closeMiniCart}
-              className="mt-2 flex min-h-[44px] w-full items-center justify-center rounded-lg border border-[#E8E2D8] bg-white text-sm font-semibold text-[#242424] transition-colors hover:bg-[#F7F3E8]"
+              className="btn-retail-back mt-2 flex min-h-[44px] w-full items-center justify-center rounded-lg border border-[#E8E2D8] text-sm transition-colors hover:bg-[#F7F3E8]"
             >
               Alışverişe Devam Et
             </button>

@@ -16,6 +16,8 @@ import { resolveCampaign995ImageUrl } from '@/lib/campaign995/resolve-image-url'
 import { FREE_SHIPPING_THRESHOLD } from '@/lib/shipping';
 import type { Campaign995PackageView } from '@/types/campaign995-package';
 import Campaign995RelatedPackages from '../components/Campaign995RelatedPackages';
+import BuyNowButton from '@/components/cart/BuyNowButton';
+import { useBuyNow } from '@/hooks/useBuyNow';
 
 type Campaign995DetailClientProps = {
   pkg: Campaign995PackageView;
@@ -31,6 +33,7 @@ export default function Campaign995DetailClient({
   relatedPackages,
 }: Campaign995DetailClientProps) {
   const { addItem } = useCart();
+  const { buyNow, pendingProductId } = useBuyNow();
   const { triggerAnimation } = useFlyToCart();
   const [quantity, setQuantity] = useState(1);
 
@@ -125,21 +128,21 @@ export default function Campaign995DetailClient({
           <ProductDetailGallery images={[imageSrc]} alt={displayTitle} />
 
           <div className="flex min-w-0 flex-col">
-            <h1 className="font-playfair text-[1.625rem] font-semibold leading-tight text-[#242424] md:text-[2.125rem] lg:text-4xl">
+            <h1 className="retail-product-name font-playfair text-[1.625rem] leading-tight md:text-[2.125rem] lg:text-4xl">
               {displayTitle}
             </h1>
 
             <div className="mt-4 space-y-1">
-              <p className="text-3xl font-bold tracking-tight text-[#35452E] md:text-4xl">
+              <p className="retail-amount text-3xl tracking-tight md:text-4xl">
                 {formatCampaignPackagePrice(pkg.price)} ₺
               </p>
-              <p className="text-sm font-medium text-[#242424]/85">
-                Adet fiyatı: {formatCampaignPackagePrice(unitPrice)} TL
+              <p className="text-sm text-[#242424]">
+                Adet fiyatı: <span className="retail-amount">{formatCampaignPackagePrice(unitPrice)} TL</span>
               </p>
             </div>
 
             <div className="mt-5 rounded-lg bg-[#F7F3E8] px-4 py-3 text-sm text-[#242424]">
-              <p className="font-semibold text-[#35452E]">2 paket seçin, kargo bizden!</p>
+              <p className="font-semibold text-[#35452E]">2 paket seçin</p>
               <p className="mt-1.5 text-[#242424]/85">Farklı kampanya paketlerini de seçebilirsiniz.</p>
               <p className="mt-1 text-[#242424]/85">{freeShippingThresholdLabel}</p>
             </div>
@@ -186,11 +189,26 @@ export default function Campaign995DetailClient({
                   </button>
                 </div>
 
+                <div className="flex min-w-0 flex-1 flex-col gap-3">
+                <BuyNowButton
+                  size="detail"
+                  disabled={!inStock}
+                  pending={pendingProductId === cartProduct.id}
+                  onClick={() =>
+                    buyNow(
+                      {
+                        ...cartProduct,
+                        image_url: cartProduct.image_url || pkg.image || '',
+                      },
+                      quantity
+                    )
+                  }
+                />
                 <button
                   type="button"
                   onClick={handleAddToCart}
                   disabled={!inStock}
-                  className="flex min-h-[48px] flex-1 items-center justify-center gap-2.5 rounded-lg bg-[#35452E] px-5 text-base font-semibold text-white transition-colors hover:bg-[#2a3724] disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#35452E] focus-visible:ring-offset-2"
+                  className="btn-retail-add flex min-h-[48px] w-full items-center justify-center gap-2.5 rounded-lg px-5 text-base transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#35452E] focus-visible:ring-offset-2"
                 >
                   <svg
                     className="h-5 w-5 shrink-0"
@@ -208,6 +226,7 @@ export default function Campaign995DetailClient({
                   </svg>
                   Sepete Ekle
                 </button>
+                </div>
               </div>
 
               <ul className="grid gap-3 border-t border-[#E8E2D8]/60 pt-4 text-[#242424] sm:grid-cols-2">

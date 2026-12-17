@@ -39,7 +39,7 @@ describe('onaylanan online indirim matrisi (sınırsız cap)', () => {
     { subtotal: 500, discount: 15, shipping: 100, total: 585 },
     { subtotal: 995, discount: 29.85, shipping: 100, total: 1065.15 },
     { subtotal: 1500, discount: 45, shipping: 100, total: 1555 },
-    { subtotal: 1990, discount: 59.7, shipping: 0, total: 1930.3 },
+    { subtotal: 1990, discount: 59.7, shipping: 100, total: 2030.3 },
     { subtotal: 2795, discount: 83.85, shipping: 0, total: 2711.15 },
     { subtotal: 4995, discount: 149.85, shipping: 0, total: 4845.15 },
     { subtotal: 10_000, discount: 300, shipping: 0, total: 9700 },
@@ -71,16 +71,15 @@ describe('NULL cap = sınırsız; 0 cap = indirim yok', () => {
     assert.equal(t.onlinePaymentDiscountAmount, 59.7);
     const zeroCap = iyzico(1990, { percent: 3, maxAmount: 0, minCartAmount: 0 });
     assert.equal(zeroCap.onlinePaymentDiscountAmount, 0);
-    assert.equal(zeroCap.total, 1990);
+    assert.equal(zeroCap.total, 2090);
   });
 });
 
 describe('kargo eşiği indirim öncesi', () => {
-  it('1989,99 → 100 kargo; 1990 → ücretsiz', () => {
-    const a = iyzico(1989.99);
-    assert.equal(a.shippingFee, 100);
-    const b = iyzico(1990);
-    assert.equal(b.shippingFee, 0);
+  it('2499 → 100 kargo; 2500 ve 2501 → ücretsiz', () => {
+    assert.equal(iyzico(2499).shippingFee, 100);
+    assert.equal(iyzico(2500).shippingFee, 0);
+    assert.equal(iyzico(2501).shippingFee, 0);
   });
 });
 

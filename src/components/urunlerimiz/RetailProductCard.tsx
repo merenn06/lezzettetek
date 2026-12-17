@@ -4,6 +4,8 @@ import Link from 'next/link';
 import type { Product } from '@/types/product';
 import { getProductPromoBadge } from '@/lib/products/product-promo-badge';
 import ProductImageSlider from '@/components/ProductImageSlider';
+import BuyNowButton from '@/components/cart/BuyNowButton';
+import { useBuyNow } from '@/hooks/useBuyNow';
 
 type RetailProductCardProps =
   | {
@@ -21,6 +23,7 @@ type RetailProductCardProps =
 export default function RetailProductCard(props: RetailProductCardProps) {
   const { product } = props;
   const isWholesale = props.variant === 'wholesale';
+  const { buyNow, pendingProductId } = useBuyNow();
 
   const promoBadge = !isWholesale ? getProductPromoBadge(product) : null;
   const hasPrice = !isWholesale && typeof product.price === 'number';
@@ -60,11 +63,11 @@ export default function RetailProductCard(props: RetailProductCardProps) {
         {hasPrice && !isWholesale && (
           <div className="flex flex-wrap items-baseline gap-2">
             {hasDiscount && (
-              <span className="text-sm text-[#242424]/45 line-through">
+              <span className="retail-amount-compare text-sm">
                 {props.formatPrice(compareAt!)} ₺
               </span>
             )}
-            <p className="text-xl font-bold tracking-tight text-[#242424] md:text-2xl">
+            <p className="retail-amount text-xl tracking-tight md:text-2xl">
               {props.formatPrice(product.price)} ₺
             </p>
           </div>
@@ -73,7 +76,7 @@ export default function RetailProductCard(props: RetailProductCardProps) {
           href={detailHref}
           className={`block min-h-[3.6rem] flex-1 ${hasPrice ? 'mt-1.5' : 'mt-1.5 md:mt-0'}`}
         >
-          <h3 className="line-clamp-3 text-base font-semibold leading-snug text-[#242424] transition-colors group-hover:text-[#35452E]">
+          <h3 className="retail-product-name line-clamp-3 text-base leading-snug transition-colors group-hover:text-[#35452E]">
             {product.name}
           </h3>
         </Link>
@@ -91,6 +94,12 @@ export default function RetailProductCard(props: RetailProductCardProps) {
             Toptan Teklif Al
           </button>
         ) : (
+          <div className="mt-3 flex flex-col gap-2">
+          <BuyNowButton
+            disabled={Math.floor(Number(product.stock) || 0) <= 0}
+            pending={pendingProductId === product.id}
+            onClick={() => buyNow(product, 1)}
+          />
           <button
             type="button"
             onClick={(e) => {
@@ -98,7 +107,7 @@ export default function RetailProductCard(props: RetailProductCardProps) {
               e.stopPropagation();
               props.onAddToCart(product, e);
             }}
-            className="mt-3 flex w-full min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#35452E] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#2a3724] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#35452E] focus-visible:ring-offset-2"
+            className="btn-retail-add flex w-full min-h-[44px] items-center justify-center gap-2 rounded-lg px-4 text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#35452E] focus-visible:ring-offset-2"
             aria-label={`${product.name} sepete ekle`}
           >
             <svg className="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
@@ -110,6 +119,7 @@ export default function RetailProductCard(props: RetailProductCardProps) {
             </svg>
             Sepete Ekle
           </button>
+          </div>
         )}
       </div>
     </article>

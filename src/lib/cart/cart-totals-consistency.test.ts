@@ -29,10 +29,17 @@ describe('cart / mini-cart / checkout total consistency', () => {
     assert.equal(view.online.total, 1600);
   });
 
-  it('1990 TL ücretsiz kargo tüm kanallarda', () => {
-    const view = buildCartOrderTotals(1990, { percent: 3, maxAmount: null, minCartAmount: 0 });
+  it('2500 TL ücretsiz kargo tüm kanallarda', () => {
+    const view = buildCartOrderTotals(2500, { percent: 3, maxAmount: null, minCartAmount: 0 });
     assert.equal(view.baseline.shippingFee, 0);
-    assert.equal(view.baseline.total, 1990);
-    assert.equal(view.online.total, 1930.3);
+    assert.equal(view.baseline.total, 2500);
+    assert.equal(view.online.total, 2425);
+  });
+
+  it('2499 TL kargo ücretli, 2501 TL ücretsiz', () => {
+    const below = buildCartOrderTotals(2499, { percent: 3, maxAmount: null, minCartAmount: 0 });
+    const above = buildCartOrderTotals(2501, { percent: 3, maxAmount: null, minCartAmount: 0 });
+    assert.equal(below.baseline.shippingFee, 100);
+    assert.equal(above.baseline.shippingFee, 0);
   });
 });

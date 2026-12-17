@@ -15,6 +15,7 @@ type CartCustomBoxCardProps = {
   plain?: boolean;
   /** Ödeme özeti: kaldır / düzenle gizle */
   readOnly?: boolean;
+  priceClassName?: string;
 };
 
 export default function CartCustomBoxCard({
@@ -24,6 +25,7 @@ export default function CartCustomBoxCard({
   showBoxContents = false,
   plain = false,
   readOnly = false,
+  priceClassName,
 }: CartCustomBoxCardProps) {
   const formatPrice = (n: number) =>
     n.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -38,11 +40,12 @@ export default function CartCustomBoxCard({
     <div className={shellClass}>
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h3 className={`font-semibold text-[#242424] ${compact ? 'text-sm' : 'text-base'}`}>
+          <h3 className={`retail-product-name ${compact ? 'text-sm' : 'text-base'}`}>
             {box.capacity}&apos;lı Kendi Lezzet Kutum
           </h3>
-          <p className="text-xs text-[#242424]/75">
-            %{box.discountPercent} kutu indirimi (−{formatPrice(box.discountAmount)} ₺)
+          <p className="text-xs text-[#242424]">
+            %{box.discountPercent} kutu indirimi (
+            <span className="retail-discount">−{formatPrice(box.discountAmount)} ₺</span>)
           </p>
         </div>
         {!readOnly ? (
@@ -100,7 +103,13 @@ export default function CartCustomBoxCard({
         </ul>
       )}
 
-      <p className={`mt-2 font-bold text-[#35452E] ${compact ? 'text-sm' : 'text-base'}`}>
+      <p
+        className={
+          priceClassName
+            ? `mt-2 ${priceClassName}`
+            : `retail-amount mt-2 ${compact ? 'text-sm' : 'text-base'}`
+        }
+      >
         {formatPrice(box.finalPrice)} ₺
       </p>
       {!readOnly ? (

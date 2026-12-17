@@ -1,3 +1,4 @@
+import FreeShippingAnnouncementBanner from '@/components/urunlerimiz/FreeShippingAnnouncementBanner';
 import CampaignSupportWidget from './components/CampaignSupportWidget';
 
 export default function Campaign995Layout({
@@ -7,6 +8,7 @@ export default function Campaign995Layout({
 }) {
   return (
     <>
+      <FreeShippingAnnouncementBanner />
       {children}
       <CampaignSupportWidget />
     </>

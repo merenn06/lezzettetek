@@ -33,10 +33,6 @@ const STAND_SLIDES = [
     alt: "Tek Lezzet ürünlerinin market standı üzerinde sergilenmesi",
   },
   {
-    src: "/stantttt/WhatsApp Image 2026-02-24 at 12.51.03.webp",
-    alt: "Tek Lezzet kavanoz ürünlerinin raf yerleşimi örneği",
-  },
-  {
     src: "/stantttt/WhatsApp Image 2026-02-24 at 12.58.21.webp",
     alt: "Tek Lezzet kavanoz ürünlerinin raf yerleşimi örneği",
   },
@@ -45,21 +41,34 @@ const STAND_SLIDES = [
     alt: "Tek Lezzet kavanoz ürünlerinin raf yerleşimi örneği",
   },
   {
-    src: "/stantozkurus.webp",
-    alt: "Tek Lezzet ürünlerinin Özkuruşlar market standında sergilenmesi",
-  },
-  {
-    src: "/stantcar.webp",
-    alt: "Tek Lezzet ürünlerinin Carrefour market standında sergilenmesi",
-  },
-  {
     src: "/stantyuvarlakcar.webp",
     alt: "Tek Lezzet ürünlerinin Carrefour yuvarlak standında sergilenmesi",
   },
+  {
+    src: "/toptan-saha/manav-yuvarlak-stant.jpg",
+    alt: "Tek Lezzet kavanozlarının manav reyonu yanındaki stantta sergilenmesi",
+  },
+  {
+    src: "/toptan-saha/cift-yuvarlak-stant.jpg",
+    alt: "Tek Lezzet kavanozlarının yan yana iki stantta sergilenmesi",
+  },
+  {
+    src: "/toptan-saha/raf-ve-yuvarlak-stant.jpg",
+    alt: "Tek Lezzet kavanozlarının market rafı ve stantta sergilenmesi",
+  },
+  {
+    src: "/toptan-saha/ada-reyon.jpg",
+    alt: "Tek Lezzet kavanozlarının market adasında sergilenmesi",
+  },
+  {
+    src: "/toptan-saha/ahsap-raf.jpg",
+    alt: "Tek Lezzet kavanozlarının ahşap markette sergilenmesi",
+  },
+  {
+    src: "/toptan-saha/manav-arka-raf.jpg",
+    alt: "Tek Lezzet kavanozlarının manav reyonu arkasındaki rafta sergilenmesi",
+  },
 ] as const;
-
-/** Vitrinde yan yana gösterilen üç saha / market fotoğrafı (STAND_SLIDES içindeki indeksler). */
-const FEATURED_STAND_INDICES = [5, 6, 4] as const;
 
 const HERO_IMAGE = "/home-premium-banner.webp";
 
@@ -260,7 +269,7 @@ export default function ToptanSatisClient() {
   }, [displayProducts, activeCategory, searchQuery]);
 
   const featuredStands = useMemo(
-    () => FEATURED_STAND_INDICES.map((i) => ({ slide: STAND_SLIDES[i], index: i })),
+    () => STAND_SLIDES.map((slide, index) => ({ slide, index })),
     []
   );
 

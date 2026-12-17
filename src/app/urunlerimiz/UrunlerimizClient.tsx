@@ -18,6 +18,7 @@ import ProductsTrendyolBand from '@/components/urunlerimiz/ProductsTrendyolBand'
 import StoreAdvantageStrip from '@/components/urunlerimiz/StoreAdvantageStrip';
 import StoreCategorySidebar from '@/components/urunlerimiz/StoreCategorySidebar';
 import StoreMobileCategoryRail from '@/components/urunlerimiz/StoreMobileCategoryRail';
+import FreeShippingAnnouncementBanner from '@/components/urunlerimiz/FreeShippingAnnouncementBanner';
 
 type ProductSort = 'default' | 'name-asc' | 'name-desc' | 'price-asc' | 'price-desc';
 
@@ -214,7 +215,8 @@ export default function UrunlerimizClient() {
   return (
     <div className="w-full bg-white text-[#242424]">
       <h1 className="sr-only">Bahçeden Sofranıza — Tek Lezzet Ürünleri</h1>
-      <StoreAdvantageStrip />
+      <FreeShippingAnnouncementBanner />
+      <StoreAdvantageStrip shipLabel="Üyeliksiz kolay sipariş" />
 
       <div className="mx-auto flex w-full max-w-[1600px] gap-0 lg:gap-10">
         <StoreCategorySidebar

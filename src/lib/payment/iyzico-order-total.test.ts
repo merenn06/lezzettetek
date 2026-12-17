@@ -70,7 +70,7 @@ describe('iyzico payable total alignment', () => {
         liveActivated: true,
       },
     });
-    assert.equal(withSnap, 1930.3);
+    assert.equal(withSnap, 2030.3);
     assert.ok(newRateOnly < withSnap);
 
     if (prevPreview !== undefined) {

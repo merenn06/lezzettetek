@@ -20,54 +20,54 @@ describe('calculateShipping thresholds', () => {
     assert.equal(computeOrderTotals({ productSubtotal: 0 }).total, 0);
   });
 
-  it('1989 TL ürün toplamında 100 TL kargo', () => {
-    assert.equal(calculateShipping(1989), BASE_SHIPPING_FEE);
-    assert.equal(remainingForFreeShipping(1989), 1);
+  it('2499 TL ürün toplamında 100 TL kargo', () => {
+    assert.equal(calculateShipping(2499), BASE_SHIPPING_FEE);
+    assert.equal(remainingForFreeShipping(2499), 1);
   });
 
-  it('1990 TL ve üzeri ücretsiz kargo', () => {
-    assert.equal(calculateShipping(1990), 0);
-    assert.equal(calculateShipping(1991), 0);
-    assert.equal(remainingForFreeShipping(1990), 0);
-    assert.equal(remainingForFreeShipping(1991), 0);
+  it('2500 TL ve üzeri ücretsiz kargo', () => {
+    assert.equal(calculateShipping(2500), 0);
+    assert.equal(calculateShipping(2501), 0);
+    assert.equal(remainingForFreeShipping(2500), 0);
+    assert.equal(remainingForFreeShipping(2501), 0);
   });
 
   it('constants match business rules', () => {
     assert.equal(BASE_SHIPPING_FEE, 100);
-    assert.equal(FREE_SHIPPING_THRESHOLD, 1990);
+    assert.equal(FREE_SHIPPING_THRESHOLD, 2500);
   });
 });
 
 describe('computeOrderTotals without coupon', () => {
   it('aligns shipping and total at boundary amounts', () => {
-    const t1989 = computeOrderTotals({ productSubtotal: 1989 });
-    assert.equal(t1989.shippingFee, 100);
-    assert.equal(t1989.total, 2089);
+    const t2499 = computeOrderTotals({ productSubtotal: 2499 });
+    assert.equal(t2499.shippingFee, 100);
+    assert.equal(t2499.total, 2599);
 
-    const t1990 = computeOrderTotals({ productSubtotal: 1990 });
-    assert.equal(t1990.shippingFee, 0);
-    assert.equal(t1990.total, 1990);
+    const t2500 = computeOrderTotals({ productSubtotal: 2500 });
+    assert.equal(t2500.shippingFee, 0);
+    assert.equal(t2500.total, 2500);
 
-    const t1991 = computeOrderTotals({ productSubtotal: 1991 });
-    assert.equal(t1991.shippingFee, 0);
-    assert.equal(t1991.total, 1991);
+    const t2501 = computeOrderTotals({ productSubtotal: 2501 });
+    assert.equal(t2501.shippingFee, 0);
+    assert.equal(t2501.total, 2501);
   });
 });
 
 describe('computeOrderTotals with coupon (5% TEKLEZZET5)', () => {
   it('uses discounted product subtotal for free shipping eligibility', () => {
     const overThreshold = computeOrderTotals({
-      productSubtotal: 2100,
+      productSubtotal: 2700,
       couponCode: 'TEKLEZZET5',
     });
-    assert.equal(overThreshold.shippingEligibleSubtotal, 1995);
+    assert.equal(overThreshold.shippingEligibleSubtotal, 2565);
     assert.equal(overThreshold.shippingFee, 0);
 
     const atThreshold = computeOrderTotals({
       productSubtotal: FREE_SHIPPING_THRESHOLD,
       couponCode: 'TEKLEZZET5',
     });
-    assert.equal(atThreshold.shippingEligibleSubtotal, 1890.5);
+    assert.equal(atThreshold.shippingEligibleSubtotal, 2375);
     assert.equal(atThreshold.shippingFee, 100);
   });
 });
@@ -101,8 +101,8 @@ describe('pickCartUpsellProducts', () => {
   });
 
   it('productUnlocksFreeShipping only when threshold is crossed', () => {
-    assert.equal(productUnlocksFreeShipping(1740, 250), true);
-    assert.equal(productUnlocksFreeShipping(1740, 249), false);
-    assert.equal(productUnlocksFreeShipping(1990, 50), false);
+    assert.equal(productUnlocksFreeShipping(2250, 250), true);
+    assert.equal(productUnlocksFreeShipping(2250, 249), false);
+    assert.equal(productUnlocksFreeShipping(2500, 50), false);
   });
 });

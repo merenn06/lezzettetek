@@ -37,7 +37,7 @@ function line(product: Product, quantity: number) {
 }
 
 describe('custom box builder shipping eligible subtotal', () => {
-  it('1370 TL kutu, boş sepet — 620 TL kaldı, ~%68,84 progress', () => {
+  it('1370 TL kutu, boş sepet — 1130 TL kaldı', () => {
     const { combinedEligibleSubtotal, cartEligibleSubtotal } =
       computeCustomBoxBuilderShippingEligible({
         cartItems: [],
@@ -49,16 +49,16 @@ describe('custom box builder shipping eligible subtotal', () => {
     assert.equal(cartEligibleSubtotal, 0);
     assert.equal(combinedEligibleSubtotal, 1370);
     assert.equal(isFreeShippingEligible(combinedEligibleSubtotal), false);
-    assert.equal(remainingForFreeShipping(combinedEligibleSubtotal), 620);
+    assert.equal(remainingForFreeShipping(combinedEligibleSubtotal), 1130);
     const progress = freeShippingProgressPercent(combinedEligibleSubtotal);
-    assert.ok(Math.abs(progress - 68.84321859) < 0.01, `progress ${progress}`);
+    assert.ok(Math.abs(progress - 54.8) < 0.01, `progress ${progress}`);
     assert.equal(customBoxUnlocksFreeShipping(cartEligibleSubtotal, combinedEligibleSubtotal), false);
   });
 
   for (const [amount, free] of [
-    [1989, false],
-    [1990, true],
-    [1991, true],
+    [2499, false],
+    [2500, true],
+    [2501, true],
   ] as const) {
     it(`${amount} TL combined — ücretsiz kargo ${free}`, () => {
       const { combinedEligibleSubtotal } = computeCustomBoxBuilderShippingEligible({
@@ -77,12 +77,12 @@ describe('custom box builder shipping eligible subtotal', () => {
     });
   }
 
-  it('sepet zaten 1990+ iken kutu eklenince cartEligible ücretsiz sayılır', () => {
+  it('sepet zaten 2500+ iken kutu eklenince cartEligible ücretsiz sayılır', () => {
     const product: Product = {
       id: 'p1',
       slug: 'p1',
       name: 'Ürün',
-      price: 1990,
+      price: 2500,
       stock: 10,
       description: '',
       image_url: '',
@@ -97,13 +97,13 @@ describe('custom box builder shipping eligible subtotal', () => {
         inProgressAddonLines: {},
         freshCatalog,
       });
-    assert.equal(cartEligibleSubtotal, 1990);
+    assert.equal(cartEligibleSubtotal, 2500);
     assert.equal(isFreeShippingEligible(cartEligibleSubtotal), true);
     assert.equal(isFreeShippingEligible(combinedEligibleSubtotal), true);
     assert.equal(customBoxUnlocksFreeShipping(cartEligibleSubtotal, combinedEligibleSubtotal), false);
   });
 
-  it('sepet 500 TL + kutu 1490 TL — eşik aşılır, unlock mesajı', () => {
+  it('sepet 500 TL + kutu 2000 TL — eşik aşılır, unlock mesajı', () => {
     const product: Product = {
       id: 'p1',
       slug: 'p1',
@@ -119,12 +119,12 @@ describe('custom box builder shipping eligible subtotal', () => {
       computeCustomBoxBuilderShippingEligible({
         cartItems: [line(product, 1)],
         cartBoxes: [],
-        inProgressBoxFinalPrice: 1490,
+        inProgressBoxFinalPrice: 2000,
         inProgressAddonLines: {},
         freshCatalog,
       });
     assert.equal(cartEligibleSubtotal, 500);
-    assert.equal(combinedEligibleSubtotal, 1990);
+    assert.equal(combinedEligibleSubtotal, 2500);
     assert.equal(customBoxUnlocksFreeShipping(cartEligibleSubtotal, combinedEligibleSubtotal), true);
   });
 
@@ -173,8 +173,8 @@ describe('custom box builder shipping eligible subtotal', () => {
     assert.equal(combinedEligibleSubtotal, 1000 + 500);
   });
 
-  it('FREE_SHIPPING_THRESHOLD 1990', () => {
-    assert.equal(FREE_SHIPPING_THRESHOLD, 1990);
+  it('FREE_SHIPPING_THRESHOLD 2500', () => {
+    assert.equal(FREE_SHIPPING_THRESHOLD, 2500);
   });
 });
 
