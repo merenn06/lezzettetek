@@ -4,6 +4,7 @@ import Link from 'next/link';
 import type { Product } from '@/types/product';
 import { getProductPromoBadge } from '@/lib/products/product-promo-badge';
 import { getRetailUnitPrice } from '@/lib/products/retail-unit-price';
+import { isSingleJarProduct, SINGLE_JAR_HINT } from '@/lib/cart/minimum-jars';
 import ProductImageSlider from '@/components/ProductImageSlider';
 import PromoSeal, { productHasPromoSeal } from '@/components/urunlerimiz/PromoSeal';
 import BuyNowButton from '@/components/cart/BuyNowButton';
@@ -41,9 +42,7 @@ export default function RetailProductCard(props: RetailProductCardProps) {
       <div className="relative aspect-square w-full overflow-hidden bg-white">
         <Link
           href={detailHref}
-          className={`absolute inset-0 flex items-center justify-center ${
-            promoSeal ? 'p-3 pt-8 pl-3 md:p-4 md:pt-10' : 'p-2 md:p-3'
-          }`}
+          className="absolute inset-0 flex items-center justify-center p-2 md:p-3"
         >
           {promoSeal && <PromoSeal />}
           {promoBadge && (
@@ -67,13 +66,13 @@ export default function RetailProductCard(props: RetailProductCardProps) {
 
       <div className="flex min-h-0 flex-1 flex-col pt-3 pb-1 md:pt-4">
         {hasPrice && !isWholesale && (
-          <div className="flex flex-wrap items-baseline gap-2">
+          <div className="flex flex-col">
             {hasDiscount && (
-              <span className="retail-amount-compare text-sm">
+              <p className="retail-amount-compare text-sm leading-none md:text-base">
                 {props.formatPrice(compareAt!)} ₺
-              </span>
+              </p>
             )}
-            <p className="retail-amount text-xl tracking-tight md:text-2xl">
+            <p className={`retail-amount text-xl tracking-tight md:text-2xl ${hasDiscount ? 'mt-1' : ''}`}>
               {props.formatPrice(product.price)} ₺
             </p>
             {unitPrice && (
@@ -82,6 +81,11 @@ export default function RetailProductCard(props: RetailProductCardProps) {
               </p>
             )}
           </div>
+        )}
+        {!isWholesale && isSingleJarProduct(product) && (
+          <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-[#242424]/65">
+            {SINGLE_JAR_HINT}
+          </p>
         )}
         <Link
           href={detailHref}
@@ -106,11 +110,13 @@ export default function RetailProductCard(props: RetailProductCardProps) {
           </button>
         ) : (
           <div className="mt-3 flex flex-col gap-2">
-          <BuyNowButton
-            disabled={Math.floor(Number(product.stock) || 0) <= 0}
-            pending={pendingProductId === product.id}
-            onClick={() => buyNow(product, 1)}
-          />
+          {!isSingleJarProduct(product) && (
+            <BuyNowButton
+              disabled={Math.floor(Number(product.stock) || 0) <= 0}
+              pending={pendingProductId === product.id}
+              onClick={() => buyNow(product, 1)}
+            />
+          )}
           <button
             type="button"
             onClick={(e) => {

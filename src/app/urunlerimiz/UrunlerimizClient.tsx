@@ -11,21 +11,38 @@ import {
 } from '@/lib/products/product-category-filter';
 import { useCart } from '@/contexts/CartContext';
 import { useFlyToCart } from '@/contexts/FlyToCartContext';
-import RetailPartnersStrip from '@/components/urunlerimiz/RetailPartnersStrip';
 import RetailProductCard from '@/components/urunlerimiz/RetailProductCard';
-import ProductsWhatsAppBand from '@/components/urunlerimiz/ProductsWhatsAppBand';
 import ProductsTrendyolBand from '@/components/urunlerimiz/ProductsTrendyolBand';
 import StoreAdvantageStrip from '@/components/urunlerimiz/StoreAdvantageStrip';
 import StoreCategorySidebar from '@/components/urunlerimiz/StoreCategorySidebar';
 import StoreMobileCategoryRail from '@/components/urunlerimiz/StoreMobileCategoryRail';
 import FreeShippingAnnouncementBanner from '@/components/urunlerimiz/FreeShippingAnnouncementBanner';
+import JarMixBanner from '@/components/urunlerimiz/JarMixBanner';
 
 type ProductSort = 'default' | 'name-asc' | 'name-desc' | 'price-asc' | 'price-desc';
 
-const WHATSAPP_SPLIT_AFTER = 8;
+const ADVANTAGE_PACK_SLUGS = [
+  'urun-20-taze-enginar',
+  'urun-30-taze-enginar',
+  'urun-50-taze-enginar',
+  'urun-100-taze-enginar',
+  'soslu-enginar',
+] as const;
 
-const productGridClass =
+const ADVANTAGE_PACK_ORDER = new Map<string, number>(
+  ADVANTAGE_PACK_SLUGS.map((slug, index) => [slug, index])
+);
+
+function isAdvantagePack(product: Product): boolean {
+  const slug = product.slug?.trim();
+  return Boolean(slug && ADVANTAGE_PACK_ORDER.has(slug));
+}
+
+const jarGridClass =
   'grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-5 md:grid-cols-3 md:gap-y-12 xl:grid-cols-4';
+
+const advantageGridClass =
+  'mt-5 grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-5 md:grid-cols-3 xl:mt-6 xl:grid-cols-5 xl:gap-x-4 xl:gap-y-12';
 
 export default function UrunlerimizClient() {
   const { addItem } = useCart();
@@ -192,15 +209,29 @@ export default function UrunlerimizClient() {
     [addItem, triggerAnimation]
   );
 
-  const { firstChunk, restChunk } = useMemo(() => {
-    if (filteredProducts.length <= WHATSAPP_SPLIT_AFTER) {
-      return { firstChunk: filteredProducts, restChunk: [] as Product[] };
-    }
-    return {
-      firstChunk: filteredProducts.slice(0, WHATSAPP_SPLIT_AFTER),
-      restChunk: filteredProducts.slice(WHATSAPP_SPLIT_AFTER),
-    };
-  }, [filteredProducts]);
+  const advantageProducts = useMemo(() => {
+    const packs = filteredProducts.filter(isAdvantagePack);
+    if (sort !== 'default') return packs;
+    return [...packs].sort(
+      (a, b) =>
+        (ADVANTAGE_PACK_ORDER.get(a.slug?.trim() ?? '') ?? 0) -
+        (ADVANTAGE_PACK_ORDER.get(b.slug?.trim() ?? '') ?? 0)
+    );
+  }, [filteredProducts, sort]);
+
+  const jarProducts = useMemo(
+    () => filteredProducts.filter((product) => !isAdvantagePack(product)),
+    [filteredProducts]
+  );
+
+  const showJarBanner =
+    activeCategory !== 'taze-enginar' && searchParams.get('kategori') !== 'taze-enginar';
+
+  useEffect(() => {
+    if (loading || advantageProducts.length === 0) return;
+    if (window.location.hash !== '#avantajli-paketler') return;
+    document.getElementById('avantajli-paketler')?.scrollIntoView({ block: 'start' });
+  }, [loading, advantageProducts.length, activeCategory, searchQuery]);
 
   const renderGrid = (items: Product[]) =>
     items.map((product) => (
@@ -276,12 +307,36 @@ export default function UrunlerimizClient() {
 
           {!loading && !error && filteredProducts.length > 0 && (
             <>
-              <div className={productGridClass}>{renderGrid(firstChunk)}</div>
-              <div className="my-10 space-y-8 md:my-14">
-                <RetailPartnersStrip />
-                <ProductsWhatsAppBand />
-              </div>
-              {restChunk.length > 0 && <div className={productGridClass}>{renderGrid(restChunk)}</div>}
+              {advantageProducts.length > 0 && (
+                <section id="avantajli-paketler" className="mt-4 scroll-mt-32 lg:mt-0">
+                  <h3 className="font-playfair text-xl font-semibold text-[#242424] md:text-2xl">
+                    Aralık Ayı Kampanyalarımız
+                  </h3>
+                  <div className={advantageGridClass}>{renderGrid(advantageProducts)}</div>
+                </section>
+              )}
+
+              {advantageProducts.length > 0 && jarProducts.length > 0 && (
+                <div className="py-6" role="separator" aria-hidden="true">
+                  <div className="h-px w-full bg-[#E8E2D8]" />
+                </div>
+              )}
+
+              {jarProducts.length > 0 && (
+                <section className={advantageProducts.length > 0 ? undefined : 'mt-4 lg:mt-0'}>
+                  <h3 className="font-playfair text-xl font-semibold text-[#242424] md:text-2xl">
+                    Kavanoz Lezzetlerimiz
+                  </h3>
+                  {showJarBanner && (
+                    <div className="mt-4">
+                      <JarMixBanner />
+                    </div>
+                  )}
+                  <div className={`${jarGridClass} ${showJarBanner ? '' : 'mt-5 xl:mt-6'}`}>
+                    {renderGrid(jarProducts)}
+                  </div>
+                </section>
+              )}
             </>
           )}
         </main>

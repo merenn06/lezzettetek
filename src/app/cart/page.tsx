@@ -13,6 +13,7 @@ import CartOrderSummaryPanel from '@/components/cart/CartOrderSummaryPanel';
 import CartMobileCheckoutBar from '@/components/cart/CartMobileCheckoutBar';
 import { useOnlinePaymentDiscountParams } from '@/components/payment/OnlinePaymentDiscountNotice';
 import { useCartOrderTotals } from '@/lib/cart/use-cart-order-totals';
+import { evaluateJarMinimum } from '@/lib/cart/minimum-jars';
 import { useSiteHeaderOffset } from '@/components/urunlerimiz/product-detail/useSiteHeaderOffset';
 
 export default function CartPage() {
@@ -39,6 +40,8 @@ export default function CartPage() {
       maximumFractionDigits: 2,
     });
 
+  const jarState = evaluateJarMinimum(items);
+
   const subtotal = getTotalPrice();
   const totalItems = getTotalItems();
   const onlineDiscount = useOnlinePaymentDiscountParams();
@@ -52,7 +55,11 @@ export default function CartPage() {
   return (
     <div
       className={`min-h-screen overflow-x-hidden bg-white pt-6 md:pt-8 ${
-        showMobileCheckoutBar ? 'pb-32 md:pb-16' : 'pb-14 md:pb-16'
+        showMobileCheckoutBar
+          ? jarState.allowed
+            ? 'pb-36 md:pb-16'
+            : 'pb-52 md:pb-16'
+          : 'pb-14 md:pb-16'
       }`}
     >
       <div className="mx-auto w-full min-w-0 max-w-[1440px] px-4 md:px-6 lg:px-8">
@@ -157,6 +164,8 @@ export default function CartPage() {
                     formatPrice={formatPrice}
                     showFreeShippingBar={false}
                     showCheckoutCta={false}
+                    showJarProgress={!showMobileCheckoutBar}
+                    jarState={jarState}
                   />
                 </div>
               </div>
@@ -172,6 +181,7 @@ export default function CartPage() {
                   onlineGrandTotal={online.total}
                   onlineSavings={onlineSavings}
                   formatPrice={formatPrice}
+                  jarState={jarState}
                 />
               </aside>
             </div>
@@ -183,6 +193,7 @@ export default function CartPage() {
         grandTotal={baseline.total}
         productSubtotal={subtotal}
         formatPrice={formatPrice}
+        jarState={jarState}
         visible={showMobileCheckoutBar}
       />
     </div>

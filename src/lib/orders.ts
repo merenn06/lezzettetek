@@ -1,4 +1,9 @@
 import { supabase } from '@/lib/supabaseClient';
+import { evaluateJarMinimum } from '@/lib/cart/minimum-jars';
+import {
+  RETAIL_SINGLE_PACK_REFERENCE,
+  singlePriceFromPack,
+} from '@/lib/products/retail-single-price';
 import { computeOrderTotals } from '@/lib/shipping/order-totals';
 import { resolveOnlinePaymentDiscountParams } from '@/lib/payment/online-discount-math';
 import { fetchOnlinePaymentDiscountSettings } from '@/lib/payment/online-discount-settings.server';
@@ -87,7 +92,7 @@ export async function resolveOrderItemsFromDatabase(
 
   const { data: products, error: productsError } = await supabase
     .from('products')
-    .select('id, name, price, stock, is_active, sales_channel')
+    .select('id, name, slug, price, stock, is_active, sales_channel')
     .in('id', productIds);
 
   if (productsError) {
@@ -100,6 +105,31 @@ export async function resolveOrderItemsFromDatabase(
   }
 
   const productById = new Map(products.map((p) => [p.id, p]));
+
+  const packSlugs = [
+    ...new Set(
+      products
+        .map((product) => RETAIL_SINGLE_PACK_REFERENCE[String(product.slug ?? '')]?.packSlug)
+        .filter((slug): slug is string => Boolean(slug))
+    ),
+  ];
+  const packPriceBySlug = new Map<string, number>();
+  if (packSlugs.length > 0) {
+    const { data: packRows, error: packError } = await supabase
+      .from('products')
+      .select('slug, price')
+      .in('slug', packSlugs)
+      .eq('sales_channel', 'retail')
+      .eq('is_active', true);
+    if (packError) {
+      console.error('[orders] pack price lookup failed:', packError);
+      throw new Error('Ürün fiyatları doğrulanırken bir hata oluştu.');
+    }
+    for (const pack of packRows ?? []) {
+      const price = Number(pack.price);
+      if (pack.slug && Number.isFinite(price)) packPriceBySlug.set(String(pack.slug), price);
+    }
+  }
 
   const resolved: OrderItemInput[] = [];
 
@@ -119,7 +149,12 @@ export async function resolveOrderItemsFromDatabase(
     if (salesChannel === 'campaign_995') {
       throw new Error(`"${product.name}" için 995 TL kampanyası sona erdi.`);
     } else if (salesChannel === 'retail') {
-      unitPrice = Number(product.price);
+      const reference = RETAIL_SINGLE_PACK_REFERENCE[String(product.slug ?? '')];
+      const packPrice = reference ? packPriceBySlug.get(reference.packSlug) : undefined;
+      unitPrice =
+        reference && typeof packPrice === 'number'
+          ? singlePriceFromPack(packPrice, reference.packQuantity)
+          : Number(product.price);
       if (!Number.isFinite(unitPrice) || unitPrice < 0) {
         throw new Error(`"${product.name}" için geçersiz fiyat.`);
       }
@@ -138,6 +173,16 @@ export async function resolveOrderItemsFromDatabase(
       unit_price: unitPrice,
       quantity,
     });
+  }
+
+  const jarMinimum = evaluateJarMinimum(
+    [...quantityByProductId].map(([productId, quantity]) => ({
+      product: productById.get(productId) ?? { name: '' },
+      quantity,
+    }))
+  );
+  if (!jarMinimum.allowed && jarMinimum.message) {
+    throw new Error(jarMinimum.message);
   }
 
   return resolved;

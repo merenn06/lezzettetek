@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useCart } from '@/contexts/CartContext';
+import { isSingleJarProduct, MIN_RETAIL_JARS } from '@/lib/cart/minimum-jars';
 import { trackRetailAddToCart } from '@/lib/analytics/track-retail-add-to-cart';
 import {
   BUY_NOW_CHECKOUT_HREF,
@@ -12,12 +13,12 @@ import {
 import type { Product } from '@/types/product';
 
 /**
- * Seçilen ürün ve adet ile checkout'a gider.
- * Kalıcı sepete yazmaz, sepet panelini açmaz.
+ * Hazır paket ve taze enginar doğrudan ödemeye gider.
+ * Tekli kavanoz, minimum adet sağlanmadan sepete eklenir.
  */
 export function useBuyNow() {
   const router = useRouter();
-  const { closeMiniCart } = useCart();
+  const { addItem, closeMiniCart } = useCart();
   const [pendingProductId, setPendingProductId] = useState<string | null>(null);
 
   const buyNow = (product: Product, quantity = 1) => {
@@ -25,6 +26,11 @@ export function useBuyNow() {
     if (stockCap <= 0) return;
     const safeQty = Math.min(Math.max(1, Math.floor(quantity) || 1), stockCap);
     if (!claimBuyNowClick()) return;
+
+    if (isSingleJarProduct(product) && safeQty < MIN_RETAIL_JARS) {
+      addItem(product, safeQty);
+      return;
+    }
 
     setPendingProductId(product.id);
     closeMiniCart();

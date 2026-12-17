@@ -60,6 +60,37 @@ export default function StoreMobileCategoryRail({
           );
         })}
       </div>
+      <Link
+        href="/hakkimizda#belgeler-ve-referanslar"
+        className="flex min-h-[44px] items-center gap-2 border-t border-[#E8E2D8] pt-2.5 text-sm font-medium text-[#242424] transition-colors hover:text-[#35452E]"
+      >
+        <svg
+          className="h-4 w-4 shrink-0 text-[#35452E]"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={1.75}
+          aria-hidden
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M12 3.5l6.5 2.4v5.4c0 4.2-2.7 7.3-6.5 8.7-3.8-1.4-6.5-4.5-6.5-8.7V5.9L12 3.5z"
+          />
+          <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.1l2 2 4-4.2" />
+        </svg>
+        <span className="min-w-0 flex-1">Belgeler ve Referanslar</span>
+        <svg
+          className="h-4 w-4 shrink-0 text-[#35452E]/70"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={1.75}
+          aria-hidden
+        >
+          <path strokeLinecap="round" strokeLinejoin="round" d="M9 6l6 6-6 6" />
+        </svg>
+      </Link>
       {customBoxEnabled && (
         <Link
           href="/kendi-kutunu-olustur"

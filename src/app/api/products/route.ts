@@ -3,7 +3,8 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { requireAdminApi } from "@/lib/auth/require-admin";
 import { getSupabaseServiceRoleClient } from "@/lib/supabase/service-role-client";
-import { RETAIL_SALES_CHANNEL } from "@/lib/products/retail-store";
+import { filterRetailStoreProducts, RETAIL_SALES_CHANNEL } from "@/lib/products/retail-store";
+import { applyRetailSinglePrices } from "@/lib/products/retail-single-price";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -67,8 +68,12 @@ export async function GET(request: Request) {
       );
     }
 
+    const products = includeInactive
+      ? data
+      : applyRetailSinglePrices(filterRetailStoreProducts(data ?? []));
+
     return NextResponse.json(
-      { success: true, products: data },
+      { success: true, products },
       { status: 200 }
     );
   } catch (err: any) {

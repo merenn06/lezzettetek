@@ -89,6 +89,44 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!isCartHydrated) return;
+    let cancelled = false;
+
+    void (async () => {
+      try {
+        const response = await fetch('/api/products', { cache: 'no-store' });
+        if (!response.ok) return;
+        const body = await response.json();
+        const catalog = Array.isArray(body?.products) ? body.products : [];
+        const priceById = new Map<string, number>();
+        for (const product of catalog) {
+          const price = Number(product?.price);
+          if (typeof product?.id === 'string' && Number.isFinite(price)) {
+            priceById.set(product.id, price);
+          }
+        }
+        if (cancelled || priceById.size === 0) return;
+        setItems((current) => {
+          let changed = false;
+          const next = current.map((item) => {
+            const price = priceById.get(item.product.id);
+            if (price == null || price === item.product.price) return item;
+            changed = true;
+            return { ...item, product: { ...item.product, price } };
+          });
+          return changed ? next : current;
+        });
+      } catch {
+        // Sipariş oluşturulurken fiyat sunucuda yeniden hesaplanır.
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isCartHydrated]);
+
+  useEffect(() => {
+    if (!isCartHydrated) return;
     saveCartToStorage({ items, customBoxes });
   }, [items, customBoxes, isCartHydrated]);
 

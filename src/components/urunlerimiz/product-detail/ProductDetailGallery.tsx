@@ -42,7 +42,7 @@ export default function ProductDetailGallery({
       >
         {validImages.length > 0 ? (
           <>
-            <div className={showPromoSeal ? 'absolute inset-x-4 top-14 bottom-3 md:inset-x-6 md:top-16 md:bottom-4' : 'absolute inset-0'}>
+            <div className="absolute inset-0">
               <ProductImageSlider
                 images={validImages}
                 alt={alt}

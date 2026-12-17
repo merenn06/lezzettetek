@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { RETAIL_SALES_CHANNEL } from "@/lib/products/retail-store";
+import { applyRetailSinglePrices } from "@/lib/products/retail-single-price";
 import {
   buildGoogleShoppingFeed,
   GOOGLE_FEED_PRODUCT_SELECT,
@@ -42,7 +43,7 @@ export async function GET() {
     );
   }
 
-  const rows = (data ?? []) as GoogleFeedProductRow[];
+  const rows = applyRetailSinglePrices((data ?? []) as GoogleFeedProductRow[]);
   const result = buildGoogleShoppingFeed(rows, siteUrl);
 
   if (result.excluded.length > 0) {

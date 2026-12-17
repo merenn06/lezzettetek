@@ -6,6 +6,7 @@ import { getProductReviews } from '@/lib/reviews/actions';
 import { generateProductSchema } from '@/lib/seo/productSchema';
 import ProductDetailClient from './ProductDetailClient';
 import { filterRetailStoreProducts, RETAIL_SALES_CHANNEL } from '@/lib/products/retail-store';
+import { applyRetailSinglePrices } from '@/lib/products/retail-single-price';
 import { pickCartUpsellProducts } from '@/lib/cart/suggest-upsell-products';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -69,15 +70,17 @@ export default async function ProductDetailPage({
     }
   }
 
-  const product = { ...productRow, category } as Product;
-
   const { data: catalogRows } = await supabase
     .from('products')
     .select('*')
     .eq('is_active', true)
     .eq('sales_channel', RETAIL_SALES_CHANNEL);
 
-  const catalog = filterRetailStoreProducts((catalogRows ?? []) as Product[]);
+  const catalog = applyRetailSinglePrices(
+    filterRetailStoreProducts((catalogRows ?? []) as Product[])
+  );
+  const priced = catalog.find((item) => item.id === productRow.id);
+  const product = { ...(priced ?? productRow), category } as Product;
   const relatedProducts = pickCartUpsellProducts({
     catalog,
     cartProductIds: [product.id],

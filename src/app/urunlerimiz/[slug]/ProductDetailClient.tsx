@@ -10,6 +10,7 @@ import ProductReviews from '@/components/ProductReviews';
 import { useMetaViewContent } from '@/hooks/useMetaViewContent';
 import { getProductPromoBadge } from '@/lib/products/product-promo-badge';
 import { getRetailUnitPrice } from '@/lib/products/retail-unit-price';
+import { isSingleJarProduct, SINGLE_JAR_HINT } from '@/lib/cart/minimum-jars';
 import { productHasPromoSeal } from '@/components/urunlerimiz/PromoSeal';
 import { parseProductDescriptionSections } from '@/lib/products/parse-product-description-sections';
 import ProductWhatsappInquiry from '@/components/whatsapp/ProductWhatsappInquiry';
@@ -166,19 +167,22 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
             )}
 
             {hasPrice && (
-              <div className="mt-4 space-y-1">
+              <div className="mt-4">
                 {hasDiscount && (
-                  <p className="retail-amount-compare text-lg md:text-xl">
+                  <p className="retail-amount-compare text-lg leading-none md:text-xl">
                     {formatPrice(compareAt!)} ₺
                   </p>
                 )}
-                <p className="retail-amount text-3xl tracking-tight md:text-4xl">
+                <p className={`retail-amount text-3xl tracking-tight md:text-4xl ${hasDiscount ? 'mt-1' : ''}`}>
                   {formatPrice(product.price)} ₺
                 </p>
                 {unitPrice && (
                   <p className="retail-amount text-base md:text-lg">
                     {unitPrice.label}: {formatPrice(unitPrice.amount)} TL
                   </p>
+                )}
+                {isSingleJarProduct(product) && (
+                  <p className="text-[13px] leading-snug text-[#242424]/70">{SINGLE_JAR_HINT}</p>
                 )}
               </div>
             )}
@@ -219,12 +223,14 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
                 </div>
 
                 <div className="flex min-w-0 flex-1 flex-col gap-3">
-                <BuyNowButton
-                  size="detail"
-                  disabled={!inStock}
-                  pending={pendingProductId === product.id}
-                  onClick={() => buyNow(product, quantity)}
-                />
+                {!isSingleJarProduct(product) && (
+                  <BuyNowButton
+                    size="detail"
+                    disabled={!inStock}
+                    pending={pendingProductId === product.id}
+                    onClick={() => buyNow(product, quantity)}
+                  />
+                )}
                 <button
                   type="button"
                   onClick={handleAddToCart}

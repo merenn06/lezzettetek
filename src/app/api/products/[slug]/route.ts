@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { RETAIL_SALES_CHANNEL } from "@/lib/products/retail-store";
+import {
+  RETAIL_SINGLE_PACK_REFERENCE,
+  singlePriceFromPack,
+} from "@/lib/products/retail-single-price";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -57,8 +61,24 @@ export async function GET(
       );
     }
 
+    const reference = RETAIL_SINGLE_PACK_REFERENCE[slug];
+    let product = data;
+    if (reference) {
+      const { data: pack } = await supabase
+        .from("products")
+        .select("price")
+        .eq("slug", reference.packSlug)
+        .eq("sales_channel", RETAIL_SALES_CHANNEL)
+        .eq("is_active", true)
+        .maybeSingle();
+      const packPrice = Number(pack?.price);
+      if (Number.isFinite(packPrice)) {
+        product = { ...data, price: singlePriceFromPack(packPrice, reference.packQuantity) };
+      }
+    }
+
     return NextResponse.json(
-      { success: true, product: data },
+      { success: true, product },
       { status: 200 }
     );
   } catch (err: any) {

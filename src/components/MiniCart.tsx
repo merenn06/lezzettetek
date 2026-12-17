@@ -16,6 +16,8 @@ import { useOnlinePaymentDiscountParams } from '@/components/payment/OnlinePayme
 import { useCartOrderTotals } from '@/lib/cart/use-cart-order-totals';
 import CartWhatsAppSupport from '@/components/whatsapp/CartWhatsAppSupport';
 import { clearBuyNowSession } from '@/lib/cart/buy-now-session';
+import { evaluateJarMinimum } from '@/lib/cart/minimum-jars';
+import JarMinimumProgress from '@/components/cart/JarMinimumProgress';
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -108,6 +110,7 @@ export default function MiniCart() {
 
   const totalPrice = getTotalPrice();
   const hasItems = items.length > 0 || customBoxes.length > 0;
+  const jarState = evaluateJarMinimum(items);
   const onlineDiscount = useOnlinePaymentDiscountParams();
   const { baseline, online, onlineSavings } = useCartOrderTotals(totalPrice, onlineDiscount);
 
@@ -291,16 +294,40 @@ export default function MiniCart() {
               showOnlineHint={false}
               totalLabel="Toplam tutar"
             />
-            <Link
-              href="/checkout"
-              onClick={() => {
-                clearBuyNowSession();
-                closeMiniCart();
-              }}
-              className="btn-retail-buy mt-3 flex min-h-[48px] w-full items-center justify-center rounded-lg text-base transition-colors md:mt-4"
-            >
-              Sepeti Onayla
-            </Link>
+            {jarState.applies && jarState.progressLabel && (
+              <div className="mt-3">
+                <JarMinimumProgress filled={jarState.filled} label={jarState.progressLabel} compact />
+              </div>
+            )}
+            {jarState.allowed ? (
+              <Link
+                href="/checkout"
+                onClick={() => {
+                  clearBuyNowSession();
+                  closeMiniCart();
+                }}
+                className="btn-retail-buy mt-3 flex min-h-[48px] w-full items-center justify-center rounded-lg text-base transition-colors md:mt-4"
+              >
+                Sepeti Onayla
+              </Link>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  disabled
+                  className="btn-retail-buy mt-3 flex min-h-[48px] w-full cursor-not-allowed items-center justify-center rounded-lg text-base opacity-50"
+                >
+                  Sepeti Onayla
+                </button>
+                <Link
+                  href="/urunlerimiz"
+                  onClick={() => closeMiniCart()}
+                  className="btn-retail-add mt-2 flex min-h-[44px] w-full items-center justify-center rounded-lg text-sm transition-colors"
+                >
+                  Ürün Seçmeye Devam Et
+                </Link>
+              </>
+            )}
             {onlineSavings > 0.005 && (
               <MiniCartOnlineAdvantage
                 onlineSavings={onlineSavings}
@@ -308,13 +335,15 @@ export default function MiniCart() {
                 formatAmount={formatPrice}
               />
             )}
-            <button
-              type="button"
-              onClick={closeMiniCart}
-              className="btn-retail-back mt-2 flex min-h-[44px] w-full items-center justify-center rounded-lg border border-[#E8E2D8] text-sm transition-colors hover:bg-[#F7F3E8]"
-            >
-              Alışverişe Devam Et
-            </button>
+            {jarState.allowed && (
+              <button
+                type="button"
+                onClick={closeMiniCart}
+                className="btn-retail-back mt-2 flex min-h-[44px] w-full items-center justify-center rounded-lg border border-[#E8E2D8] text-sm transition-colors hover:bg-[#F7F3E8]"
+              >
+                Alışverişe Devam Et
+              </button>
+            )}
             <div className="mt-2 flex justify-center md:mt-3">
               <CartWhatsAppSupport
                 source="mini_cart"

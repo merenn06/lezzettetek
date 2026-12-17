@@ -110,9 +110,32 @@
   }
 
   .retail-amount-compare {
-    font-weight: 600;
-    color: #111111;
-    text-decoration: line-through;
+    position: relative;
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    align-self: flex-start;
+    font-weight: 700;
+    color: #d00000;
+    white-space: nowrap;
+  }
+
+  .retail-amount-compare::before,
+  .retail-amount-compare::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+  }
+
+  .retail-amount-compare::before {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' preserveAspectRatio='none' viewBox='0 0 100 100'%3E%3Cline x1='0' y1='0' x2='100' y2='100' stroke='%23d00000' stroke-width='2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  }
+
+  .retail-amount-compare::after {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' preserveAspectRatio='none' viewBox='0 0 100 100'%3E%3Cline x1='0' y1='100' x2='100' y2='0' stroke='%23d00000' stroke-width='2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
   }
 
   .retail-amount-on-dark {

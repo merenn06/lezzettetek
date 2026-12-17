@@ -42,6 +42,7 @@ export type CheckoutOrderSummaryProps = {
   couponCodeForWhatsapp?: string | null;
   items: SummaryCartItem[];
   customBoxes: StoredCustomBox[];
+  jarCheckoutMessage?: string | null;
 };
 
 export default function CheckoutOrderSummary({
@@ -70,6 +71,7 @@ export default function CheckoutOrderSummary({
   couponCodeForWhatsapp = null,
   items,
   customBoxes,
+  jarCheckoutMessage = null,
 }: CheckoutOrderSummaryProps) {
   const [couponOpen, setCouponOpen] = useState(Boolean(appliedCoupon));
 
@@ -205,11 +207,14 @@ export default function CheckoutOrderSummary({
       </div>
 
       <div className="mt-5 shrink-0 space-y-2.5">
+        {jarCheckoutMessage && (
+          <p className="text-sm font-semibold leading-snug text-[#111111]">{jarCheckoutMessage}</p>
+        )}
         <button
           type="submit"
           form="checkout-form"
           onClick={onSubmitClick}
-          disabled={isSubmitting}
+          disabled={isSubmitting || Boolean(jarCheckoutMessage)}
           className="btn-retail-buy flex min-h-[48px] w-full items-center justify-center rounded-lg text-base transition-colors disabled:cursor-not-allowed disabled:opacity-50"
         >
           {submitLabel}

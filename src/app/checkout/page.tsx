@@ -29,6 +29,7 @@ import {
   type BuyNowSession,
 } from '@/lib/cart/buy-now-session';
 import { getEligibleProductSubtotalForShipping } from '@/lib/cart/shipping-subtotal';
+import { evaluateJarMinimum } from '@/lib/cart/minimum-jars';
 
 const META_PIXEL_READY_EVENT = 'meta-pixel-ready';
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? '';
@@ -146,6 +147,11 @@ export default function CheckoutPage() {
   const checkoutBoxes = useMemo(
     () => (isBuyNowCheckout ? [] : customBoxes),
     [isBuyNowCheckout, customBoxes]
+  );
+
+  const jarCheckoutMessage = useMemo(
+    () => evaluateJarMinimum(checkoutItems).message,
+    [checkoutItems]
   );
 
   // Form state
@@ -444,6 +450,12 @@ export default function CheckoutPage() {
     e.preventDefault();
 
     if (submitLockRef.current || isSubmitting) {
+      return;
+    }
+
+    const jarCheckoutMessage = evaluateJarMinimum(checkoutItems).message;
+    if (jarCheckoutMessage) {
+      setApiError(jarCheckoutMessage);
       return;
     }
 
@@ -755,6 +767,7 @@ export default function CheckoutPage() {
     couponCodeForWhatsapp: appliedCoupon,
     items: checkoutItems,
     customBoxes: checkoutBoxes,
+    jarCheckoutMessage,
     stickyTop,
   };
 

@@ -1,8 +1,9 @@
 'use client';
 
 import Image from 'next/image';
-import { useState, useEffect } from 'react';
+import { useEffect } from 'react';
 import LegalDocumentsModal from '@/components/LegalDocumentsModal';
+import { RETAIL_PARTNERS } from '@/data/retail-partners';
 
 export default function Hakkimizda() {
   const milestones = [
@@ -31,6 +32,11 @@ export default function Hakkimizda() {
         'Dijital satış kanallarımızı devreye alarak ürünlerimizi daha fazla sofraya ulaştırmaya başladık.',
     },
   ];
+
+  useEffect(() => {
+    if (window.location.hash !== '#belgeler-ve-referanslar') return;
+    document.getElementById('belgeler-ve-referanslar')?.scrollIntoView({ block: 'start' });
+  }, []);
 
   return (
     <div className="w-full bg-white">
@@ -191,7 +197,7 @@ export default function Hakkimizda() {
       <section className="py-24 px-4 bg-gradient-to-br from-green-50 to-gray-50">
         <div className="container mx-auto max-w-4xl">
           <div className="bg-white rounded-xl p-8 md:p-10 shadow-md hover:shadow-lg transition-shadow">
-            <div className="flex items-center gap-3 mb-6">
+            <div id="belgeler-ve-referanslar" className="mb-6 flex scroll-mt-36 items-center gap-3 md:scroll-mt-40">
               <span className="text-3xl">🛡️</span>
               <h2 className="text-3xl md:text-4xl font-bold text-gray-900">Yasal & Kayıtlı Üretim</h2>
             </div>
@@ -218,6 +224,33 @@ export default function Hakkimizda() {
 
             <LegalDocumentsModal />
           </div>
+        </div>
+      </section>
+
+      <section className="bg-white px-4 pb-20 pt-2 md:pb-24" aria-labelledby="referanslarimiz-baslik">
+        <div className="container mx-auto max-w-5xl border-t border-gray-200 pt-16">
+          <h2
+            id="referanslarimiz-baslik"
+            className="text-center text-3xl font-bold text-gray-900 md:text-4xl"
+          >
+            Referanslarımız
+          </h2>
+          <p className="mx-auto mt-4 max-w-2xl text-center text-lg leading-relaxed text-gray-700">
+            Türkiye&apos;nin Seçkin Marketlerinde ve İşletmelerinde de Varız.
+          </p>
+          <ul className="mt-12 grid grid-cols-2 items-center gap-x-6 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+            {RETAIL_PARTNERS.map((partner) => (
+              <li key={partner.src} className="flex h-16 items-center justify-center md:h-[4.5rem]">
+                <Image
+                  src={partner.src}
+                  alt={partner.name}
+                  width={160}
+                  height={72}
+                  className="h-auto max-h-12 w-auto max-w-full object-contain md:max-h-14"
+                />
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 

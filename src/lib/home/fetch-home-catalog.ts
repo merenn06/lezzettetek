@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { fetchCustomBoxSettings } from '@/lib/custom-box/server';
 import { filterRetailStoreProducts } from '@/lib/products/retail-store';
+import { applyRetailSinglePrices } from '@/lib/products/retail-single-price';
 import { RETAIL_SALES_CHANNEL } from '@/lib/products/retail-store';
 import type { Product, ProductCategory } from '@/types/product';
 import type { CustomBoxSizeConfig } from '@/types/custom-box';
@@ -78,7 +79,7 @@ export async function fetchHomeCatalogData(): Promise<HomeCatalogData> {
       ]);
 
     if (!productsError && productRows) {
-      products = filterRetailStoreProducts(productRows as Product[]);
+      products = applyRetailSinglePrices(filterRetailStoreProducts(productRows as Product[]));
     }
     if (!catError && categoryRows) {
       categories = categoryRows as ProductCategory[];
