@@ -34,7 +34,7 @@ VALUES
   ('4 Adet Menemen – 995 TL', '995-menemen-4', 995, 100, '995 TL kampanya paketi', '/995/menemen-4-adet-995.webp', true, 'campaign_995', 110, now(), now()),
   ('24 Adet Enginarın Doğranmışı – 995 TL', '995-dogranmis-enginar-4', 995, 100, '995 TL kampanya paketi', '/995/24-Kavanoz-Enginar-Kampanyası.webp', true, 'campaign_995', 130, now(), now()),
   ('3 Adet Kereviz – 995 TL', '995-kereviz-3', 995, 100, '995 TL kampanya paketi', '/995/3 Adet Kereviz Dev Kampanya.png', true, 'campaign_995', 150, now(), now()),
-  ('4 Adet Enginar Damıtma Suyu – 995 TL', '995-enginar-damitma-4', 995, 100, '995 TL kampanya paketi', NULL, true, 'campaign_995', 160, now(), now())
+  ('4 Adet Enginar Damıtma Suyu – 995 TL', '995-enginar-damitma-4', 995, 100, '995 TL kampanya paketi', NULL, false, 'campaign_995', 160, now(), now())
 ON CONFLICT (slug) DO UPDATE SET
   name = EXCLUDED.name,
   price = EXCLUDED.price,
@@ -60,23 +60,23 @@ INSERT INTO public.campaign_995_packages (
   is_active,
   sort_order
 )
-SELECT v.slug, v.name, v.pack_quantity, v.quantity_label, v.price, v.image_url, v.description, v.section, v.card_style, p.id, true, v.sort_order
+SELECT v.slug, v.name, v.pack_quantity, v.quantity_label, v.price, v.image_url, v.description, v.section, v.card_style, p.id, v.is_active, v.sort_order
 FROM (VALUES
-  ('995-enginar-20', 'Enginar', 20, '20 Adet', 995::numeric, '/995/20 Adet Enginar Dev Kampanyası.webp', NULL::text, 'reklam', 'full_art', 10),
-  ('995-domates-sosu-4', 'Domates Sosu', 4, '4 Adet', 995, '/995/domates-sosu-4-adet-995.webp', NULL, 'reklam', 'standard', 20),
-  ('995-domates-salcasi-5', 'Domates Salçası', 5, '5 Adet', 995, '/995/Köy Tipi Domates Salçası Kampanyası.webp', NULL, 'reklam', 'standard', 30),
-  ('995-bamya-4', 'Bamya', 4, '4 Adet', 995, '/995/bamya-4-adet-995.webp', NULL, 'reklam', 'standard', 40),
-  ('995-sarimsak-tursusu-4', 'Sarımsak Turşusu', 4, '4 Adet', 995, '/995/Sarımsak Turşusu Dev Kampanya Posteriyesi.webp', NULL, 'tursu', 'standard', 50),
-  ('995-bamya-tursusu-3', 'Bamya Turşusu', 3, '3 Adet', 995, '/995/Bamya Turşusu Dev Kampanya.webp', NULL, 'tursu', 'standard', 60),
-  ('995-kornison-6', 'Kornişon Turşusu', 6, '6 Adet', 995, '/995/kornison-6-adet-995.webp', NULL, 'tursu', 'standard', 70),
-  ('995-garnitur-5', 'Garnitür', 5, '5 Adet', 995, '/995/5 Kavanoz Garnitür Kampanyası.webp', NULL, 'klasik', 'standard', 80),
-  ('995-bezelye-5', 'Bezelye', 5, '5 Adet', 995, '/995/Bezelye Şöleni_ Dev Kampanya.webp', NULL, 'klasik', 'standard', 90),
-  ('995-misir-5', 'Mısır', 5, '5 Adet', 995, '/995/misir-5-adet-995.webp', NULL, 'klasik', 'standard', 100),
-  ('995-menemen-4', 'Menemen', 4, '4 Adet', 995, '/995/menemen-4-adet-995.webp', NULL, 'klasik', 'standard', 110),
-  ('995-dogranmis-enginar-4', 'Doğranmış Enginar', 4, '24 Adet Enginarın Doğranmışı', 995, '/995/24-Kavanoz-Enginar-Kampanyası.webp', NULL, 'ozel', 'standard', 130),
-  ('995-kereviz-3', 'Kereviz', 3, '3 Adet', 995, '/995/3 Adet Kereviz Dev Kampanya.png', NULL, 'ozel', 'standard', 150),
-  ('995-enginar-damitma-4', 'Enginar Damıtma Suyu', 4, '4 Adet', 995, NULL, NULL, 'ozel', 'standard', 160)
-) AS v(slug, name, pack_quantity, quantity_label, price, image_url, description, section, card_style, sort_order)
+  ('995-enginar-20', 'Enginar', 20, '20 Adet', 995::numeric, '/995/20 Adet Enginar Dev Kampanyası.webp', NULL::text, 'reklam', 'full_art', true, 10),
+  ('995-domates-sosu-4', 'Domates Sosu', 4, '4 Adet', 995, '/995/domates-sosu-4-adet-995.webp', NULL, 'reklam', 'standard', true, 20),
+  ('995-domates-salcasi-5', 'Domates Salçası', 5, '5 Adet', 995, '/995/Köy Tipi Domates Salçası Kampanyası.webp', NULL, 'reklam', 'standard', true, 30),
+  ('995-bamya-4', 'Bamya', 4, '4 Adet', 995, '/995/bamya-4-adet-995.webp', NULL, 'reklam', 'standard', true, 40),
+  ('995-sarimsak-tursusu-4', 'Sarımsak Turşusu', 4, '4 Adet', 995, '/995/Sarımsak Turşusu Dev Kampanya Posteriyesi.webp', NULL, 'tursu', 'standard', true, 50),
+  ('995-bamya-tursusu-3', 'Bamya Turşusu', 3, '3 Adet', 995, '/995/Bamya Turşusu Dev Kampanya.webp', NULL, 'tursu', 'standard', true, 60),
+  ('995-kornison-6', 'Kornişon Turşusu', 6, '6 Adet', 995, '/995/kornison-6-adet-995.webp', NULL, 'tursu', 'standard', true, 70),
+  ('995-garnitur-5', 'Garnitür', 5, '5 Adet', 995, '/995/5 Kavanoz Garnitür Kampanyası.webp', NULL, 'klasik', 'standard', true, 80),
+  ('995-bezelye-5', 'Bezelye', 5, '5 Adet', 995, '/995/Bezelye Şöleni_ Dev Kampanya.webp', NULL, 'klasik', 'standard', true, 90),
+  ('995-misir-5', 'Mısır', 5, '5 Adet', 995, '/995/misir-5-adet-995.webp', NULL, 'klasik', 'standard', true, 100),
+  ('995-menemen-4', 'Menemen', 4, '4 Adet', 995, '/995/menemen-4-adet-995.webp', NULL, 'klasik', 'standard', true, 110),
+  ('995-dogranmis-enginar-4', 'Doğranmış Enginar', 4, '24 Adet Enginarın Doğranmışı', 995, '/995/24-Kavanoz-Enginar-Kampanyası.webp', NULL, 'ozel', 'standard', true, 130),
+  ('995-kereviz-3', 'Kereviz', 3, '3 Adet', 995, '/995/3 Adet Kereviz Dev Kampanya.png', NULL, 'ozel', 'standard', true, 150),
+  ('995-enginar-damitma-4', 'Enginar Damıtma Suyu', 4, '4 Adet', 995, NULL, NULL, 'ozel', 'standard', false, 160)
+) AS v(slug, name, pack_quantity, quantity_label, price, image_url, description, section, card_style, is_active, sort_order)
 JOIN public.products p ON p.slug = v.slug
 ON CONFLICT (slug) DO UPDATE SET
   name = EXCLUDED.name,

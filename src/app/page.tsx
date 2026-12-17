@@ -2,7 +2,6 @@ import StoreAdvantageStrip from '@/components/urunlerimiz/StoreAdvantageStrip';
 import RetailPartnersStrip from '@/components/urunlerimiz/RetailPartnersStrip';
 import HomePremiumBanner from '@/components/home/HomePremiumBanner';
 import HomeCategoryExplore from '@/components/home/HomeCategoryExplore';
-import HomeCampaignShowcase from '@/components/home/HomeCampaignShowcase';
 import HomeFeaturedProducts from '@/components/home/HomeFeaturedProducts';
 import HomeCustomBoxTeaser from '@/components/home/HomeCustomBoxTeaser';
 import HomeBrandStory from '@/components/home/HomeBrandStory';
@@ -20,7 +19,6 @@ export default async function Home() {
 
       <div className="mx-auto max-w-[1440px] px-4 md:px-6 lg:px-8">
         <HomeCategoryExplore categories={catalog.categories} />
-        <HomeCampaignShowcase packages={catalog.campaignPackages} />
         <HomeFeaturedProducts products={catalog.featuredProducts} />
         <HomeCustomBoxTeaser enabled={catalog.customBoxEnabled} sizes={catalog.customBoxSizes} />
         <RetailPartnersStrip title="Bizi Tercih Eden Marketler" />

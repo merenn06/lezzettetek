@@ -1,10 +1,8 @@
 import { createClient } from '@supabase/supabase-js';
-import { fetchCampaign995Packages } from '@/lib/campaign995/fetch-packages';
 import { fetchCustomBoxSettings } from '@/lib/custom-box/server';
 import { filterRetailStoreProducts } from '@/lib/products/retail-store';
 import { RETAIL_SALES_CHANNEL } from '@/lib/products/retail-store';
 import type { Product, ProductCategory } from '@/types/product';
-import type { Campaign995PackageView } from '@/types/campaign995-package';
 import type { CustomBoxSizeConfig } from '@/types/custom-box';
 import {
   getHomeCategoryVitrineImage,
@@ -29,7 +27,6 @@ export type HomeCategoryCard = {
 export type HomeCatalogData = {
   featuredProducts: Product[];
   categories: HomeCategoryCard[];
-  campaignPackages: Campaign995PackageView[];
   customBoxEnabled: boolean;
   customBoxSizes: CustomBoxSizeConfig[];
 };
@@ -91,13 +88,6 @@ export async function fetchHomeCatalogData(): Promise<HomeCatalogData> {
   const featuredProducts = products.slice(0, 8);
   const categoryCards = buildCategoryCards(categories);
 
-  let campaignPackages: Campaign995PackageView[] = [];
-  try {
-    campaignPackages = (await fetchCampaign995Packages()).slice(0, 4);
-  } catch (e) {
-    console.error('[home] campaign packages', e);
-  }
-
   let customBoxEnabled = false;
   let customBoxSizes: CustomBoxSizeConfig[] = [];
   try {
@@ -111,7 +101,6 @@ export async function fetchHomeCatalogData(): Promise<HomeCatalogData> {
   return {
     featuredProducts,
     categories: categoryCards,
-    campaignPackages,
     customBoxEnabled,
     customBoxSizes,
   };

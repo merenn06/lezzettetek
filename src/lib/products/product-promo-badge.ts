@@ -1,7 +1,7 @@
 import type { Product } from '@/types/product';
 
 export type ProductPromoBadge = {
-  label: '4 AL 3 ÖDE' | 'Kampanyalı';
+  label: '4 AL 3 ÖDE';
 };
 
 /** Onaylı kampanya SKU — kategori tahmini değil, sabit slug eşlemesi. */
@@ -17,15 +17,6 @@ export function getProductPromoBadge(
 ): ProductPromoBadge | null {
   if (isBuy4Get3Product(product)) {
     return { label: '4 AL 3 ÖDE' };
-  }
-
-  const hasPrice = typeof product.price === 'number';
-  const compareAt =
-    typeof product.compare_at_price === 'number' ? product.compare_at_price : null;
-  const hasDiscount = hasPrice && compareAt != null && compareAt > product.price;
-
-  if (hasDiscount) {
-    return { label: 'Kampanyalı' };
   }
 
   return null;

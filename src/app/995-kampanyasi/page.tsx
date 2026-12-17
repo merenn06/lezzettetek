@@ -1,18 +1,13 @@
 import type { Metadata } from 'next';
-import Campaign995Client from './Campaign995Client';
-import { fetchCampaign995Packages } from '@/lib/campaign995/fetch-packages';
+import { notFound } from 'next/navigation';
 
 export const metadata: Metadata = {
   title: '995 TL Kampanyası | Tek Lezzet',
-  description:
-    'Ne alırsan 995 TL — kampanya paketini seç, Türkiye geneline kargo ile kapına gelsin. 2.500 TL ve üzeri siparişlerde ücretsiz kargo. Kapıda ödeme seçenekleri.',
-  robots: { index: true, follow: true },
+  robots: { index: false, follow: false },
 };
 
 export const dynamic = 'force-dynamic';
 
-export default async function Campaign995Page() {
-  const packages = await fetchCampaign995Packages();
-
-  return <Campaign995Client packages={packages} />;
+export default function Campaign995Page() {
+  notFound();
 }

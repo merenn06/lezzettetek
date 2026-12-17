@@ -101,35 +101,6 @@ export async function resolveOrderItemsFromDatabase(
 
   const productById = new Map(products.map((p) => [p.id, p]));
 
-  const campaignProductIds = products
-    .filter((p) => p.sales_channel === 'campaign_995')
-    .map((p) => p.id);
-
-  const campaignPackageByProductId = new Map<
-    string,
-    { price: number; is_active: boolean }
-  >();
-
-  if (campaignProductIds.length > 0) {
-    const { data: campaignPackages, error: campaignPackagesError } = await supabase
-      .from('campaign_995_packages')
-      .select('product_id, price, is_active')
-      .in('product_id', campaignProductIds);
-
-    if (campaignPackagesError) {
-      console.error('[orders] campaign package lookup failed:', campaignPackagesError);
-      throw new Error('Kampanya ürün bilgileri doğrulanırken bir hata oluştu.');
-    }
-
-    for (const pkg of campaignPackages ?? []) {
-      if (!pkg?.product_id) continue;
-      campaignPackageByProductId.set(pkg.product_id, {
-        price: Number(pkg.price),
-        is_active: pkg.is_active !== false,
-      });
-    }
-  }
-
   const resolved: OrderItemInput[] = [];
 
   for (const [productId, quantity] of quantityByProductId) {
@@ -146,27 +117,7 @@ export async function resolveOrderItemsFromDatabase(
     let unitPrice: number;
 
     if (salesChannel === 'campaign_995') {
-      const campaignPackage = campaignPackageByProductId.get(productId);
-      if (!campaignPackage || !campaignPackage.is_active) {
-        throw new Error(`"${product.name}" kampanya paketi şu anda satışta değil.`);
-      }
-
-      unitPrice = campaignPackage.price;
-      if (!Number.isFinite(unitPrice) || unitPrice < 0) {
-        throw new Error(`"${product.name}" için geçersiz kampanya fiyatı.`);
-      }
-
-      const catalogPrice = Number(product.price);
-      if (
-        Number.isFinite(catalogPrice) &&
-        Math.abs(catalogPrice - unitPrice) > 0.01
-      ) {
-        console.warn('[orders] campaign price mismatch (using package price)', {
-          productId,
-          catalogPrice,
-          packagePrice: unitPrice,
-        });
-      }
+      throw new Error(`"${product.name}" için 995 TL kampanyası sona erdi.`);
     } else if (salesChannel === 'retail') {
       unitPrice = Number(product.price);
       if (!Number.isFinite(unitPrice) || unitPrice < 0) {

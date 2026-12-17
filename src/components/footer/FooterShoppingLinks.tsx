@@ -34,9 +34,6 @@ export default function FooterShoppingLinks() {
       <Link href="/urunlerimiz" className={linkClass}>
         Ürünlerimiz
       </Link>
-      <Link href="/995-kampanyasi" className={linkClass}>
-        995 TL Kampanyası
-      </Link>
       {customBoxEnabled ? (
         <Link href="/kendi-kutunu-olustur" className={linkClass}>
           Kendi Kutunu Oluştur

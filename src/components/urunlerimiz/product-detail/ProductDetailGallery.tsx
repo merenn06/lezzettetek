@@ -4,15 +4,21 @@ import { useMemo, useState } from 'react';
 import Image from 'next/image';
 import { ZoomIn } from 'lucide-react';
 import ProductImageSlider from '@/components/ProductImageSlider';
+import PromoSeal from '@/components/urunlerimiz/PromoSeal';
 import ProductDetailImageLightbox from '@/components/urunlerimiz/product-detail/ProductDetailImageLightbox';
 import { useSiteHeaderOffset } from '@/components/urunlerimiz/product-detail/useSiteHeaderOffset';
 
 type ProductDetailGalleryProps = {
   images: Array<string | null | undefined>;
   alt: string;
+  showPromoSeal?: boolean;
 };
 
-export default function ProductDetailGallery({ images, alt }: ProductDetailGalleryProps) {
+export default function ProductDetailGallery({
+  images,
+  alt,
+  showPromoSeal = false,
+}: ProductDetailGalleryProps) {
   const validImages = useMemo(
     () => (Array.isArray(images) ? images : []).filter((img): img is string => !!img?.trim()),
     [images]
@@ -36,16 +42,19 @@ export default function ProductDetailGallery({ images, alt }: ProductDetailGalle
       >
         {validImages.length > 0 ? (
           <>
-            <ProductImageSlider
-              images={validImages}
-              alt={alt}
-              sizes="(max-width: 1024px) 100vw, 540px"
-              className="h-full w-full pointer-events-none"
-              imageClassName="object-contain"
-              showDotPager={false}
-              activeIndex={activeIndex}
-              onActiveIndexChange={setActiveIndex}
-            />
+            <div className={showPromoSeal ? 'absolute inset-x-4 top-14 bottom-3 md:inset-x-6 md:top-16 md:bottom-4' : 'absolute inset-0'}>
+              <ProductImageSlider
+                images={validImages}
+                alt={alt}
+                sizes="(max-width: 1024px) 100vw, 540px"
+                className="h-full w-full pointer-events-none"
+                imageClassName="object-contain"
+                showDotPager={false}
+                activeIndex={activeIndex}
+                onActiveIndexChange={setActiveIndex}
+              />
+            </div>
+            {showPromoSeal && <PromoSeal size="detail" />}
             <span
               className="pointer-events-none absolute bottom-3 right-3 inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/92 text-[#35452E] shadow-sm ring-1 ring-[#E8E2D8]/80 transition-colors group-hover:bg-[#F7F3E8] md:bottom-4 md:right-4"
               aria-hidden

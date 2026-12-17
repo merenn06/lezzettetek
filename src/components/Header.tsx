@@ -44,21 +44,18 @@ export default function Header() {
   }, [pathname]);
 
   const links = [
-    { href: "/", label: "Ana Sayfa", campaign: false as const },
-    { href: "/urunlerimiz", label: "Ürünlerimiz", campaign: false as const },
-    { href: "/995-kampanyasi", label: "🔥 995 TL KAMPANYASI", campaign: true as const },
-    { href: "/toptan-satis", label: "Toptan Satış", campaign: false as const },
-    { href: "/tarifler", label: "Tarifler", campaign: false as const },
-    { href: "/hakkimizda", label: "Hakkımızda", campaign: false as const },
-    { href: "/iletisim", label: "İletişim", campaign: false as const },
+    { href: "/", label: "Ana Sayfa" },
+    { href: "/urunlerimiz", label: "Ürünlerimiz" },
+    { href: "/toptan-satis", label: "Toptan Satış" },
+    { href: "/tarifler", label: "Tarifler" },
+    { href: "/hakkimizda", label: "Hakkımızda" },
+    { href: "/iletisim", label: "İletişim" },
   ];
 
   const isActive = (href: string) => {
     if (href === "/") return pathname === "/";
     return pathname.startsWith(href);
   };
-
-  const isCampaign995Active = pathname.startsWith("/995-kampanyasi");
 
   return (
     <header id="site-header" className="sticky top-0 z-50 bg-white">
@@ -156,18 +153,10 @@ export default function Header() {
             <Link
               key={link.href}
               href={link.href}
-              className={`rounded-md px-3 py-1.5 text-[15px] transition-colors md:text-base ${
-                link.campaign
-                  ? `font-semibold tracking-wide text-[#35452E] hover:text-[#2a3724] ${
-                      isCampaign995Active
-                        ? 'bg-[#F7F3E8] ring-1 ring-[#B59A62]/40'
-                        : 'bg-[#F7F3E8]/90 hover:bg-[#F7F3E8]'
-                    }`
-                  : `font-semibold ${
-                      isActive(link.href)
-                        ? 'text-[#35452E]'
-                        : 'text-[#242424] hover:text-[#35452E]'
-                    }`
+              className={`rounded-md px-3 py-1.5 text-[15px] font-semibold transition-colors md:text-base ${
+                isActive(link.href)
+                  ? 'text-[#35452E]'
+                  : 'text-[#242424] hover:text-[#35452E]'
               }`}
             >
               {link.label}
@@ -198,12 +187,8 @@ export default function Header() {
                 key={link.href}
                 href={link.href}
                 onClick={() => setMobileOpen(false)}
-                className={`rounded-lg px-3 py-3 text-[15px] md:text-base ${
-                  link.campaign
-                    ? 'bg-[#F7F3E8] font-semibold text-[#35452E]'
-                    : `font-semibold ${
-                        isActive(link.href) ? 'bg-[#F7F3E8] text-[#35452E]' : 'text-[#242424]'
-                      }`
+                className={`rounded-lg px-3 py-3 text-[15px] font-semibold md:text-base ${
+                  isActive(link.href) ? 'bg-[#F7F3E8] text-[#35452E]' : 'text-[#242424]'
                 }`}
               >
                 {link.label}

@@ -1,5 +1,12 @@
 export const CAMPAIGN_995_PRICE = 995;
 
+/** Kampanyadan çıkarılan paketler. Kayıt silinmez; liste, detay ve satın alma kapalıdır. */
+export const WITHDRAWN_CAMPAIGN_995_SLUGS = new Set(["995-enginar-damitma-4"]);
+
+export function isWithdrawnCampaign995Slug(slug: string | null | undefined): boolean {
+  return Boolean(slug && WITHDRAWN_CAMPAIGN_995_SLUGS.has(slug));
+}
+
 export function campaign995DetailPath(slug: string): string {
   return `/995-kampanyasi/${slug}`;
 }

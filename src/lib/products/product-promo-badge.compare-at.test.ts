@@ -24,12 +24,6 @@ describe('compare_at_price vs retail go-live', () => {
       }>;
     };
     for (const row of rows) {
-      const badgeBefore = getProductPromoBadge({
-        slug: row.slug,
-        name: row.slug,
-        price: row.price_before,
-        compare_at_price: row.compare_at_price,
-      });
       const badgeAfter = getProductPromoBadge({
         slug: row.slug,
         name: row.slug,
@@ -41,17 +35,8 @@ describe('compare_at_price vs retail go-live', () => {
           `slug=${row.slug} compare_at=${row.compare_at_price} > new_price=${row.new_price}`
         );
       }
-      if (badgeAfter?.label === 'Kampanyalı') {
-        assert.ok(
-          row.compare_at_price != null && row.compare_at_price > row.new_price
-        );
-      }
-      if (
-        row.compare_at_price != null &&
-        row.compare_at_price <= row.price_before &&
-        badgeBefore?.label !== 'Kampanyalı'
-      ) {
-        assert.ok(true);
+      if (badgeAfter != null && badgeAfter.label !== '4 AL 3 ÖDE') {
+        assert.fail(`slug=${row.slug} beklenmeyen rozet: ${badgeAfter.label}`);
       }
     }
   });

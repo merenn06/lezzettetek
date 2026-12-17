@@ -3,7 +3,9 @@
 import Link from 'next/link';
 import type { Product } from '@/types/product';
 import { getProductPromoBadge } from '@/lib/products/product-promo-badge';
+import { getRetailUnitPrice } from '@/lib/products/retail-unit-price';
 import ProductImageSlider from '@/components/ProductImageSlider';
+import PromoSeal, { productHasPromoSeal } from '@/components/urunlerimiz/PromoSeal';
 import BuyNowButton from '@/components/cart/BuyNowButton';
 import { useBuyNow } from '@/hooks/useBuyNow';
 
@@ -26,6 +28,8 @@ export default function RetailProductCard(props: RetailProductCardProps) {
   const { buyNow, pendingProductId } = useBuyNow();
 
   const promoBadge = !isWholesale ? getProductPromoBadge(product) : null;
+  const promoSeal = !isWholesale && productHasPromoSeal(product);
+  const unitPrice = !isWholesale ? getRetailUnitPrice(product) : null;
   const hasPrice = !isWholesale && typeof product.price === 'number';
   const compareAt =
     !isWholesale && typeof product.compare_at_price === 'number' ? product.compare_at_price : null;
@@ -35,13 +39,15 @@ export default function RetailProductCard(props: RetailProductCardProps) {
   return (
     <article className="group flex h-full flex-col bg-white">
       <div className="relative aspect-square w-full overflow-hidden bg-white">
-        <Link href={detailHref} className="absolute inset-0 flex items-center justify-center p-2 md:p-3">
+        <Link
+          href={detailHref}
+          className={`absolute inset-0 flex items-center justify-center ${
+            promoSeal ? 'p-3 pt-8 pl-3 md:p-4 md:pt-10' : 'p-2 md:p-3'
+          }`}
+        >
+          {promoSeal && <PromoSeal />}
           {promoBadge && (
-            <span
-              className={`absolute left-0 top-2 z-10 rounded-r-full px-2.5 py-0.5 text-[10px] font-semibold tracking-wide text-white md:text-[11px] ${
-                promoBadge.label === '4 AL 3 ÖDE' ? 'bg-[#B59A62]' : 'bg-[#35452E]'
-              }`}
-            >
+            <span className="absolute left-0 top-2 z-10 rounded-r-full bg-[#B59A62] px-2.5 py-0.5 text-[10px] font-semibold tracking-wide text-white md:text-[11px]">
               {promoBadge.label}
             </span>
           )}
@@ -70,6 +76,11 @@ export default function RetailProductCard(props: RetailProductCardProps) {
             <p className="retail-amount text-xl tracking-tight md:text-2xl">
               {props.formatPrice(product.price)} ₺
             </p>
+            {unitPrice && (
+              <p className="retail-amount mt-0.5 w-full text-[13px] leading-snug md:text-sm">
+                {unitPrice.label}: {props.formatPrice(unitPrice.amount)} TL
+              </p>
+            )}
           </div>
         )}
         <Link

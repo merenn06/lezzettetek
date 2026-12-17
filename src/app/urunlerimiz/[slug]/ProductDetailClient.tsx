@@ -9,6 +9,8 @@ import { useFlyToCart } from '@/contexts/FlyToCartContext';
 import ProductReviews from '@/components/ProductReviews';
 import { useMetaViewContent } from '@/hooks/useMetaViewContent';
 import { getProductPromoBadge } from '@/lib/products/product-promo-badge';
+import { getRetailUnitPrice } from '@/lib/products/retail-unit-price';
+import { productHasPromoSeal } from '@/components/urunlerimiz/PromoSeal';
 import { parseProductDescriptionSections } from '@/lib/products/parse-product-description-sections';
 import ProductWhatsappInquiry from '@/components/whatsapp/ProductWhatsappInquiry';
 import ProductDetailGallery from '@/components/urunlerimiz/product-detail/ProductDetailGallery';
@@ -56,6 +58,7 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
   const compareAt = typeof product.compare_at_price === 'number' ? product.compare_at_price : null;
   const hasDiscount = hasPrice && compareAt != null && compareAt > product.price;
   const promoBadge = getProductPromoBadge(product);
+  const unitPrice = getRetailUnitPrice(product);
 
   const lineSubtotal = hasPrice ? product.price * quantity : 0;
 
@@ -134,6 +137,7 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
           <ProductDetailGallery
             images={[product.image_url, product.image_url_2]}
             alt={product.name}
+            showPromoSeal={productHasPromoSeal(product)}
           />
 
           <div className="flex min-w-0 flex-col lg:pt-0">
@@ -171,9 +175,9 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
                 <p className="retail-amount text-3xl tracking-tight md:text-4xl">
                   {formatPrice(product.price)} ₺
                 </p>
-                {product.unit_price_text?.trim() && (
-                  <p className="text-sm font-medium text-[#242424]/85">
-                    Birim fiyat: {product.unit_price_text.trim()}
+                {unitPrice && (
+                  <p className="retail-amount text-base md:text-lg">
+                    {unitPrice.label}: {formatPrice(unitPrice.amount)} TL
                   </p>
                 )}
               </div>
