@@ -149,10 +149,9 @@ export default function CheckoutPage() {
     [isBuyNowCheckout, customBoxes]
   );
 
-  const jarCheckoutMessage = useMemo(
-    () => evaluateJarMinimum(checkoutItems).message,
-    [checkoutItems]
-  );
+  const jarState = useMemo(() => evaluateJarMinimum(checkoutItems), [checkoutItems]);
+  const jarCheckoutMessage = jarState.message;
+  const jarWaivedNotice = jarState.waived ? jarState.progressLabel : null;
 
   // Form state
   const [formData, setFormData] = useState({
@@ -768,6 +767,7 @@ export default function CheckoutPage() {
     items: checkoutItems,
     customBoxes: checkoutBoxes,
     jarCheckoutMessage,
+    jarWaivedNotice,
     stickyTop,
   };
 

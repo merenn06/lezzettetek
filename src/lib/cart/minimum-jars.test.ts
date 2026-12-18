@@ -49,13 +49,40 @@ describe('minimum jars', () => {
     assert.equal(state.allowed, true);
   });
 
-  it('taze enginar tekli kavanoz eksiğini kapatmaz', () => {
+  it('kampanya paketi tek kavanoz şartını kaldırır', () => {
+    for (const slug of [
+      'urun-20-taze-enginar',
+      'urun-30-taze-enginar',
+      'urun-50-taze-enginar',
+      'urun-100-taze-enginar',
+      'soslu-enginar',
+    ]) {
+      const state = evaluateJarMinimum([
+        { product: { name: 'Kampanya paketi', slug }, quantity: 1 },
+        { product: { name: 'Tek Lezzet Bezelye', slug: 'urun-bezelye' }, quantity: 1 },
+      ]);
+      assert.equal(state.allowed, true, slug);
+      assert.equal(state.waived, true, slug);
+      assert.equal(state.message, null, slug);
+    }
+  });
+
+  it('kampanya paketi çıkınca tekli şartı geri gelir', () => {
     const state = evaluateJarMinimum([
-      { product: { name: '20 Adet Taze Enginar 7-9 cm', slug: 'urun-20-taze-enginar' }, quantity: 1 },
-      { product: { name: 'Tek Lezzet Bezelye', slug: 'urun-bezelye' }, quantity: 1 },
+      { product: { name: 'Tek Lezzet Bezelye', slug: 'urun-bezelye' }, quantity: 2 },
     ]);
     assert.equal(state.allowed, false);
-    assert.equal(state.deficit, 2);
+    assert.equal(state.waived, false);
+    assert.equal(state.deficit, 1);
+  });
+
+  it('ürün adı kampanya paketini tanımaz', () => {
+    const state = evaluateJarMinimum([
+      { product: { name: '20 Adet Taze Enginar 7-9 cm', slug: 'baska-urun' }, quantity: 1 },
+      { product: { name: 'Tek Lezzet Bezelye', slug: 'urun-bezelye' }, quantity: 1 },
+    ]);
+    assert.equal(state.waived, false);
+    assert.equal(state.allowed, false);
   });
 
   it('tekli ile paketi ayırır', () => {
@@ -69,27 +96,29 @@ describe('minimum jars', () => {
     );
   });
 
-  it('soslu enginar salatasını tek başına kabul eder ve tekli eksiğini kapatır', () => {
+  it('soslu enginar salatasını tek başına kabul eder ve tekli şartını kaldırır', () => {
     const alone = evaluateJarMinimum([
       { product: { name: '4 Al 3 Öde Enginar Salatası', slug: 'soslu-enginar' }, quantity: 1 },
     ]);
     assert.equal(alone.allowed, true);
-    assert.equal(alone.applies, false);
-    assert.equal(alone.progressLabel, null);
+    assert.equal(alone.waived, true);
+    assert.equal(alone.message, null);
 
     const withFresh = evaluateJarMinimum([
       { product: { name: '20 Adet Taze Enginar', slug: 'urun-20-taze-enginar' }, quantity: 1 },
       { product: { name: '4 Al 3 Öde Enginar Salatası', slug: 'soslu-enginar' }, quantity: 1 },
     ]);
-    assert.equal(withFresh.applies, false);
+    assert.equal(withFresh.allowed, true);
+    assert.equal(withFresh.waived, true);
 
     const withSingle = evaluateJarMinimum([
       { product: { name: '4 Al 3 Öde Enginar Salatası', slug: 'soslu-enginar' }, quantity: 1 },
       { product: { name: 'Tek Lezzet Bezelye', slug: 'urun-bezelye' }, quantity: 1 },
     ]);
     assert.equal(withSingle.allowed, true);
-    assert.equal(withSingle.filled, 3);
-    assert.equal(withSingle.progressLabel, JAR_MINIMUM_COMPLETE_LABEL);
+    assert.equal(withSingle.waived, true);
+    assert.equal(withSingle.message, null);
+    assert.equal(withSingle.progressLabel, 'Kampanya paketi sepetinizde. Minimum 3 kavanoz şartı kalktı.');
   });
 
   it('tekli kavanozlarda üç adımlı ilerlemeyi söyler', () => {

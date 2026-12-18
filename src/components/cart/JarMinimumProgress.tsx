@@ -2,9 +2,15 @@ type JarMinimumProgressProps = {
   filled: number;
   label: string;
   compact?: boolean;
+  waived?: boolean;
 };
 
-export default function JarMinimumProgress({ filled, label, compact = false }: JarMinimumProgressProps) {
+export default function JarMinimumProgress({
+  filled,
+  label,
+  compact = false,
+  waived = false,
+}: JarMinimumProgressProps) {
   const complete = filled >= 3;
   const steps = [1, 2, 3];
 
@@ -12,11 +18,12 @@ export default function JarMinimumProgress({ filled, label, compact = false }: J
     <div>
       <p
         className={`leading-snug ${
-          complete ? 'font-medium text-[#35452E]' : 'text-[#242424]'
+          waived || complete ? 'font-medium text-[#35452E]' : 'text-[#242424]'
         } ${compact ? 'text-xs' : 'text-sm'}`}
       >
         {label}
       </p>
+      {waived ? null : (
       <div
         className={`flex gap-1.5 ${compact ? 'mt-1.5' : 'mt-2'}`}
         role="progressbar"
@@ -32,6 +39,7 @@ export default function JarMinimumProgress({ filled, label, compact = false }: J
           />
         ))}
       </div>
+      )}
     </div>
   );
 }

@@ -33,7 +33,12 @@ export default function CartMobileCheckoutBar({
     >
       <div className="mx-auto flex max-w-[1440px] flex-col gap-2 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]">
         {jarState.applies && jarState.progressLabel && (
-          <JarMinimumProgress filled={jarState.filled} label={jarState.progressLabel} compact />
+          <JarMinimumProgress
+            filled={jarState.filled}
+            label={jarState.progressLabel}
+            waived={jarState.waived}
+            compact
+          />
         )}
         <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">

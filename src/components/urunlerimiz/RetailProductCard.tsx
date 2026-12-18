@@ -83,7 +83,7 @@ export default function RetailProductCard(props: RetailProductCardProps) {
           </div>
         )}
         {!isWholesale && isSingleJarProduct(product) && (
-          <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-[#242424]/65">
+          <p className="mt-1.5 text-[13px] font-medium leading-snug text-[#35452E] md:text-sm">
             {SINGLE_JAR_HINT}
           </p>
         )}

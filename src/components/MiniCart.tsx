@@ -296,7 +296,12 @@ export default function MiniCart() {
             />
             {jarState.applies && jarState.progressLabel && (
               <div className="mt-3">
-                <JarMinimumProgress filled={jarState.filled} label={jarState.progressLabel} compact />
+                <JarMinimumProgress
+                  filled={jarState.filled}
+                  label={jarState.progressLabel}
+                  waived={jarState.waived}
+                  compact
+                />
               </div>
             )}
             {jarState.allowed ? (

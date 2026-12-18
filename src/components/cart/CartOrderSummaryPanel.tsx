@@ -73,7 +73,11 @@ export default function CartOrderSummaryPanel({
 
       {showJarProgress && jarState.applies && jarState.progressLabel && (
         <div className="mt-4">
-          <JarMinimumProgress filled={jarState.filled} label={jarState.progressLabel} />
+          <JarMinimumProgress
+            filled={jarState.filled}
+            label={jarState.progressLabel}
+            waived={jarState.waived}
+          />
         </div>
       )}
 

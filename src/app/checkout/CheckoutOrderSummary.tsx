@@ -43,6 +43,7 @@ export type CheckoutOrderSummaryProps = {
   items: SummaryCartItem[];
   customBoxes: StoredCustomBox[];
   jarCheckoutMessage?: string | null;
+  jarWaivedNotice?: string | null;
 };
 
 export default function CheckoutOrderSummary({
@@ -72,6 +73,7 @@ export default function CheckoutOrderSummary({
   items,
   customBoxes,
   jarCheckoutMessage = null,
+  jarWaivedNotice = null,
 }: CheckoutOrderSummaryProps) {
   const [couponOpen, setCouponOpen] = useState(Boolean(appliedCoupon));
 
@@ -209,6 +211,9 @@ export default function CheckoutOrderSummary({
       <div className="mt-5 shrink-0 space-y-2.5">
         {jarCheckoutMessage && (
           <p className="text-sm font-semibold leading-snug text-[#111111]">{jarCheckoutMessage}</p>
+        )}
+        {jarWaivedNotice && (
+          <p className="text-sm font-medium leading-snug text-[#35452E]">{jarWaivedNotice}</p>
         )}
         <button
           type="submit"

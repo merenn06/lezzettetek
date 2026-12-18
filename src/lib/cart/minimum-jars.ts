@@ -1,8 +1,26 @@
 export const MIN_RETAIL_JARS = 3;
 
-export const SINGLE_JAR_HINT = 'Dilediğiniz ürünlerden en az 3 kavanoz seçebilirsiniz.';
+export const SINGLE_JAR_HINT =
+  'Minimum 3 kavanoz. Kampanya paketlerinin yanında tekli alabilirsiniz.';
 
 export const JAR_MINIMUM_COMPLETE_LABEL = 'Minimum sipariş adedi tamamlandı!';
+
+export const JAR_MINIMUM_WAIVED_LABEL =
+  'Kampanya paketi sepetinizde. Minimum 3 kavanoz şartı kalktı.';
+
+/**
+ * Hazır kampanya paketleri. Sepette biri varken tekli kavanoz şartı kalkar.
+ * Eşleşme ürün adıyla değil, kalıcı slug ile yapılır.
+ */
+export const CAMPAIGN_PACK_SLUGS = [
+  'urun-20-taze-enginar',
+  'urun-30-taze-enginar',
+  'urun-50-taze-enginar',
+  'urun-100-taze-enginar',
+  'soslu-enginar',
+] as const;
+
+const CAMPAIGN_PACK_SLUG_SET = new Set<string>(CAMPAIGN_PACK_SLUGS);
 
 /** 4 Al 3 Öde Enginar Salatası. Tek başına alınır; tekli kavanoz şartını tetiklemez. */
 const SOSLU_ENGINAR_SLUG = 'soslu-enginar';
@@ -37,6 +55,11 @@ export function isSosluEnginarPack(product: JarProduct): boolean {
   return product.slug?.trim() === SOSLU_ENGINAR_SLUG;
 }
 
+export function isCampaignPack(product: JarProduct): boolean {
+  const slug = product.slug?.trim() ?? '';
+  return slug.length > 0 && CAMPAIGN_PACK_SLUG_SET.has(slug);
+}
+
 export function isSingleJarProduct(product: JarProduct): boolean {
   if (isFreshArtichokePack(product) || isSosluEnginarPack(product)) return false;
   return multiPackJarCount(product) == null;
@@ -59,6 +82,8 @@ export type JarMinimumState = {
   message: string | null;
   /** Sepette tekli kavanoz varsa şart işler. Yalnızca muaf ürünlerde gizlenir. */
   applies: boolean;
+  /** Kampanya paketi sepetteyken tekli kavanoz şartı uygulanmaz. */
+  waived: boolean;
   /** 0–3. Üç parçalı göstergede dolu dilim sayısı. */
   filled: number;
   progressLabel: string | null;
@@ -69,6 +94,7 @@ const OPEN_JAR_STATE: JarMinimumState = {
   deficit: 0,
   message: null,
   applies: false,
+  waived: false,
   filled: 0,
   progressLabel: null,
 };
@@ -79,16 +105,23 @@ export function jarMinimumMessage(deficit: number): string | null {
 }
 
 /**
- * Tekli kavanozlar karışık seçilebilir. Hazır paketlerin içindeki kavanozlar sayılır.
- * Sepette tekli yoksa (yalnızca hazır paket, taze enginar ve/veya soslu enginar) alışveriş tamamlanabilir.
+ * Yalnızca tekli kavanozlardan oluşan sepette toplam 3 kavanoz gerekir.
+ * Kampanya paketlerinden biri sepetteyse şart kalkar; paket çıkınca yeniden işler.
+ * Diğer hazır paketlerin içindeki kavanozlar minimuma sayılır.
  */
 export function evaluateJarMinimum(lines: JarLine[]): JarMinimumState {
   let jars = 0;
   let singleJars = 0;
+  let hasCampaignPack = false;
 
   for (const line of lines) {
     const qty = Math.max(0, Math.floor(line.quantity) || 0);
-    if (qty === 0 || isFreshArtichokePack(line.product)) continue;
+    if (qty === 0) continue;
+    if (isCampaignPack(line.product)) {
+      hasCampaignPack = true;
+      continue;
+    }
+    if (isFreshArtichokePack(line.product)) continue;
     if (isSosluEnginarPack(line.product)) {
       jars += (multiPackJarCount(line.product) ?? SOSLU_ENGINAR_JARS) * qty;
       continue;
@@ -102,6 +135,18 @@ export function evaluateJarMinimum(lines: JarLine[]): JarMinimumState {
     }
   }
 
+  if (hasCampaignPack) {
+    return {
+      allowed: true,
+      deficit: 0,
+      message: null,
+      applies: true,
+      waived: true,
+      filled: 0,
+      progressLabel: JAR_MINIMUM_WAIVED_LABEL,
+    };
+  }
+
   if (singleJars === 0) return OPEN_JAR_STATE;
 
   const deficit = Math.max(0, MIN_RETAIL_JARS - jars);
@@ -112,6 +157,7 @@ export function evaluateJarMinimum(lines: JarLine[]): JarMinimumState {
     deficit,
     message: jarMinimumMessage(deficit),
     applies: true,
+    waived: false,
     filled,
     progressLabel: allowed ? JAR_MINIMUM_COMPLETE_LABEL : jarMinimumMessage(deficit),
   };

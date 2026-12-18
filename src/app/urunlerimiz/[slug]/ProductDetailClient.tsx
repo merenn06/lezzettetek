@@ -182,7 +182,9 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
                   </p>
                 )}
                 {isSingleJarProduct(product) && (
-                  <p className="text-[13px] leading-snug text-[#242424]/70">{SINGLE_JAR_HINT}</p>
+                  <p className="mt-2 text-sm font-medium leading-snug text-[#35452E] md:text-base">
+                    {SINGLE_JAR_HINT}
+                  </p>
                 )}
               </div>
             )}
