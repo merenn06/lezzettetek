@@ -17,6 +17,15 @@ const nextConfig = {
   },
   // iyzipay paketini external olarak işaretle - filesystem erişimi için gerekli
   serverExternalPackages: ['iyzipay'],
+  async redirects() {
+    return [
+      {
+        source: '/995-kampanyasi',
+        destination: '/urunlerimiz',
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     return [
       {

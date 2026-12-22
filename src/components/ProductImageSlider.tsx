@@ -13,6 +13,7 @@ type ProductImageSliderProps = {
   showDotPager?: boolean;
   activeIndex?: number;
   onActiveIndexChange?: (index: number) => void;
+  priority?: boolean;
 };
 
 export default function ProductImageSlider({
@@ -24,6 +25,7 @@ export default function ProductImageSlider({
   showDotPager = true,
   activeIndex: controlledIndex,
   onActiveIndexChange,
+  priority = false,
 }: ProductImageSliderProps) {
   const normalizedImages = Array.isArray(images) ? images : [];
   const validImages = useMemo(
@@ -48,7 +50,8 @@ export default function ProductImageSlider({
           fill
           sizes={sizes}
           className={imageClassName ?? 'object-cover'}
-          loading="lazy"
+          priority={priority}
+          loading={priority ? undefined : 'lazy'}
         />
       </div>
     );
@@ -63,7 +66,8 @@ export default function ProductImageSlider({
         fill
         sizes={sizes}
         className={imageClassName ?? 'object-cover'}
-        loading="lazy"
+        priority={priority}
+        loading={priority ? undefined : 'lazy'}
       />
       {showDotPager && (
       <div className="absolute bottom-2 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-white/80 px-2 py-1 shadow-sm">

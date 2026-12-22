@@ -16,11 +16,13 @@ type RetailProductCardProps =
       product: Product;
       formatPrice: (price: number) => string;
       onAddToCart: (product: Product, event: React.MouseEvent<HTMLButtonElement>) => void;
+      priority?: boolean;
     }
   | {
       variant: 'wholesale';
       product: Product;
       onWholesaleQuote: () => void;
+      priority?: boolean;
     };
 
 export default function RetailProductCard(props: RetailProductCardProps) {
@@ -57,6 +59,7 @@ export default function RetailProductCard(props: RetailProductCardProps) {
               sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
               className="h-full w-full"
               imageClassName="object-contain transition-transform duration-300 group-hover:scale-[1.02]"
+              priority={props.priority === true}
             />
           ) : (
             <span className="text-sm text-[#242424]/35">Görsel yok</span>

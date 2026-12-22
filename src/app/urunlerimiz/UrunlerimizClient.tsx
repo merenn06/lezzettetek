@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { Product, ProductCategory } from '@/types/product';
-import { filterRetailStoreProducts } from '@/lib/products/retail-store';
 import {
   parseCategoryFilterParam,
   productMatchesCategoryFilter,
@@ -45,19 +44,30 @@ const jarGridClass =
 const advantageGridClass =
   'mt-5 grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-5 md:grid-cols-3 xl:mt-6 xl:grid-cols-3 xl:gap-x-5 xl:gap-y-12';
 
-export default function UrunlerimizClient() {
+type UrunlerimizClientProps = {
+  initialProducts: Product[];
+  initialCategories: ProductCategory[];
+  initialCustomBoxEnabled: boolean;
+  initialError?: string | null;
+};
+
+export default function UrunlerimizClient({
+  initialProducts,
+  initialCategories,
+  initialCustomBoxEnabled,
+  initialError = null,
+}: UrunlerimizClientProps) {
   const { addItem } = useCart();
   const { triggerAnimation } = useFlyToCart();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const [products, setProducts] = useState<Product[]>([]);
-  const [categories, setCategories] = useState<ProductCategory[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
+  const [products] = useState<Product[]>(initialProducts);
+  const [categories] = useState<ProductCategory[]>(initialCategories);
+  const [error] = useState<string | null>(initialError);
   const [sort, setSort] = useState<ProductSort>('default');
-  const [customBoxEnabled, setCustomBoxEnabled] = useState(false);
+  const [customBoxEnabled] = useState(initialCustomBoxEnabled);
 
   const searchQuery = searchParams.get('q') ?? '';
 
@@ -99,58 +109,6 @@ export default function UrunlerimizClient() {
       });
     }
   }, [searchParams, setQueryState]);
-
-  useEffect(() => {
-    const loadCatalog = async () => {
-      try {
-        const [productsRes, categoriesRes] = await Promise.all([
-          fetch('/api/products', { cache: 'no-store' }),
-          fetch('/api/categories', { cache: 'no-store' }),
-        ]);
-
-        if (!productsRes.ok) throw new Error('Ürünler yüklenemedi');
-
-        const productsData = await productsRes.json();
-        const raw = Array.isArray(productsData?.products)
-          ? (productsData.products as Product[])
-          : [];
-        setProducts(filterRetailStoreProducts(raw));
-
-        if (categoriesRes.ok) {
-          const categoriesData = await categoriesRes.json();
-          const list = Array.isArray(categoriesData?.categories)
-            ? (categoriesData.categories as ProductCategory[])
-            : [];
-          setCategories(list);
-        } else {
-          setCategories([]);
-        }
-      } catch (err) {
-        console.error('Ürünleri çekerken hata:', err);
-        setError('Ürünleri alırken bir sorun oluştu. Lütfen daha sonra tekrar deneyin.');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    void loadCatalog();
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
-        const res = await fetch('/api/custom-box/config', { cache: 'no-store' });
-        const data = await res.json();
-        if (!cancelled && data?.enabled === true) setCustomBoxEnabled(true);
-      } catch {
-        /* kapalı */
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const filteredProducts = useMemo(() => {
     let list = products.filter((product) =>
@@ -229,18 +187,19 @@ export default function UrunlerimizClient() {
     activeCategory !== 'taze-enginar' && searchParams.get('kategori') !== 'taze-enginar';
 
   useEffect(() => {
-    if (loading || advantageProducts.length === 0) return;
+    if (advantageProducts.length === 0) return;
     if (window.location.hash !== '#avantajli-paketler') return;
     document.getElementById('avantajli-paketler')?.scrollIntoView({ block: 'start' });
-  }, [loading, advantageProducts.length, activeCategory, searchQuery]);
+  }, [advantageProducts.length, activeCategory, searchQuery]);
 
   const renderGrid = (items: Product[]) =>
-    items.map((product) => (
+    items.map((product, index) => (
       <RetailProductCard
         key={product.id}
         product={product}
         formatPrice={formatPrice}
         onAddToCart={handleAddToCart}
+        priority={index < 4}
       />
     ));
 
@@ -264,7 +223,7 @@ export default function UrunlerimizClient() {
               <h2 className="font-playfair text-2xl font-semibold text-[#242424] md:text-3xl">
                 {sectionTitle}
               </h2>
-              {!loading && !error && (
+              {!error && (
                 <p className="mt-1 text-sm text-[#242424]/65 md:text-base">
                   {filteredProducts.length} ürün
                   {searchQuery.trim() ? ` · “${searchQuery.trim()}” araması` : ''}
@@ -292,21 +251,17 @@ export default function UrunlerimizClient() {
             onSelectCategory={setActiveCategory}
           />
 
-          {loading && (
-            <div className="py-16 text-center text-base text-[#242424]/65">Ürünler yükleniyor…</div>
-          )}
-
-          {error && !loading && (
+          {error && (
             <div className="py-16 text-center text-base font-medium text-red-700">{error}</div>
           )}
 
-          {!loading && !error && filteredProducts.length === 0 && (
+          {!error && filteredProducts.length === 0 && (
             <div className="py-16 text-center text-base text-[#242424]/65">
               Aramanıza veya seçtiğiniz kategoriye uygun ürün bulunamadı.
             </div>
           )}
 
-          {!loading && !error && filteredProducts.length > 0 && (
+          {!error && filteredProducts.length > 0 && (
             <>
               {advantageProducts.length > 0 && (
                 <section id="avantajli-paketler" className="mt-4 scroll-mt-32 lg:mt-0">

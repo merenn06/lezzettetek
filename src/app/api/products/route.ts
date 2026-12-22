@@ -33,7 +33,12 @@ export async function GET(request: Request) {
     }
 
     const url = new URL(request.url);
-    const includeInactive = url.searchParams.get("include_inactive") === "1";
+    const requestedInactive = url.searchParams.get("include_inactive") === "1";
+    let includeInactive = false;
+    if (requestedInactive) {
+      const forbidden = await requireAdminApi();
+      includeInactive = forbidden == null;
+    }
 
     let query = supabase
       .from("products")
