@@ -68,6 +68,12 @@ function packCount(name: string, description: string): number {
     if (count > 0) return count;
   }
 
+  const fromJarTotal = description.match(/Toplam\s+(\d+)\s*kavanoz/iu);
+  if (fromJarTotal) {
+    const count = Number(fromJarTotal[1]);
+    if (count > 1) return count;
+  }
+
   return 1;
 }
 

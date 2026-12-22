@@ -8,6 +8,8 @@ import { formatProductContentReact } from '@/lib/formatProductContentReact';
 type ProductDetailInfoAccordionProps = {
   sections: ProductDescriptionSection[];
   extraContent?: string | null;
+  /** Satır sonlarını ve boş satırları olduğu gibi gösterir. */
+  preserveLineBreaks?: boolean;
 };
 
 function AccordionItem({
@@ -15,7 +17,11 @@ function AccordionItem({
   title,
   richSource,
   defaultOpen,
-}: Pick<ProductDescriptionSection, 'id' | 'title' | 'richSource'> & { defaultOpen?: boolean }) {
+  preserveLineBreaks,
+}: Pick<ProductDescriptionSection, 'id' | 'title' | 'richSource'> & {
+  defaultOpen?: boolean;
+  preserveLineBreaks?: boolean;
+}) {
   const [open, setOpen] = useState(defaultOpen ?? false);
 
   return (
@@ -41,9 +47,11 @@ function AccordionItem({
           id={`${id}-panel`}
           role="region"
           aria-labelledby={`${id}-trigger`}
-          className="pb-2.5 text-[15px] leading-snug text-[#242424]/90 md:pb-3 [&_br+br]:hidden"
+          className={`pb-2.5 text-[15px] leading-snug text-[#242424]/90 md:pb-3 ${
+            preserveLineBreaks ? 'whitespace-pre-line' : '[&_br+br]:hidden'
+          }`}
         >
-          {formatProductContentReact(richSource)}
+          {preserveLineBreaks ? richSource : formatProductContentReact(richSource)}
         </div>
       )}
     </div>
@@ -53,6 +61,7 @@ function AccordionItem({
 export default function ProductDetailInfoAccordion({
   sections,
   extraContent,
+  preserveLineBreaks = false,
 }: ProductDetailInfoAccordionProps) {
   const hasSections = sections.length > 0;
   const extra = extraContent?.trim();
@@ -75,6 +84,7 @@ export default function ProductDetailInfoAccordion({
             title={section.title}
             richSource={section.richSource}
             defaultOpen={index === 0}
+            preserveLineBreaks={preserveLineBreaks}
           />
         ))}
         {extra && (

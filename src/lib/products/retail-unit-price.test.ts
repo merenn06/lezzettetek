@@ -72,6 +72,16 @@ describe('retail unit price', () => {
     assert.equal(format(unit!.amount), '298,33');
   });
 
+  it('9 kavanoz paketini toplam kavanoz sayısına böler', () => {
+    const unit = getRetailUnitPrice({
+      name: 'Tek Lezzet 9 Kavanoz Lezzet Paketi',
+      description: 'PAKET İÇERİĞİ:\n\n• 1 Adet Bamya Konservesi – 660 cc\n\nToplam 9 kavanoz.',
+      price: 2500,
+    });
+    assert.equal(unit?.label, 'Birim fiyat');
+    assert.equal(format(unit!.amount), '277,78');
+  });
+
   it('baklalı enginarda kavanoz başına yazılı kesin adedi kullanır', () => {
     const unit = getRetailUnitPrice({
       name: '3 Adet Tek Lezzet Baklalı Enginar',

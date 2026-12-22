@@ -22,6 +22,20 @@ describe('isEligibleJarCatalogSourceProduct', () => {
     );
   });
 
+  it('excludes the 9 jar campaign pack from the custom box', () => {
+    assert.equal(
+      isEligibleJarCatalogSourceProduct({
+        id: '1',
+        slug: '9-kavanoz-lezzet-paketi',
+        name: 'Tek Lezzet 9 Kavanoz Lezzet Paketi',
+        sales_channel: 'retail',
+        is_active: true,
+        category: null,
+      }),
+      false
+    );
+  });
+
   it('excludes taze enginar slug from jar bulk', () => {
     assert.equal(
       isEligibleJarCatalogSourceProduct({

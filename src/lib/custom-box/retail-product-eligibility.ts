@@ -51,6 +51,7 @@ export function isEligibleJarCatalogSourceProduct(
   }
 
   if (isFreshArtichokeRetailSlug(slug)) return false;
+  if (slug === '9-kavanoz-lezzet-paketi') return false;
 
   const categorySlug = product.category?.slug?.trim();
   if (categorySlug && EXCLUDED_CATEGORY_SLUGS.has(categorySlug)) {

@@ -56,6 +56,7 @@ describe('minimum jars', () => {
       'urun-50-taze-enginar',
       'urun-100-taze-enginar',
       'soslu-enginar',
+      '9-kavanoz-lezzet-paketi',
     ]) {
       const state = evaluateJarMinimum([
         { product: { name: 'Kampanya paketi', slug }, quantity: 1 },
@@ -94,6 +95,28 @@ describe('minimum jars', () => {
       isSingleJarProduct({ name: '4 Al 3 Öde Enginar Salatası', slug: 'soslu-enginar' }),
       false
     );
+    assert.equal(
+      isSingleJarProduct({
+        name: 'Tek Lezzet 9 Kavanoz Lezzet Paketi',
+        slug: '9-kavanoz-lezzet-paketi',
+      }),
+      false
+    );
+  });
+
+  it('9 kavanoz kampanya paketini tek başına kabul eder', () => {
+    const alone = evaluateJarMinimum([
+      {
+        product: {
+          name: 'Tek Lezzet 9 Kavanoz Lezzet Paketi',
+          slug: '9-kavanoz-lezzet-paketi',
+        },
+        quantity: 1,
+      },
+    ]);
+    assert.equal(alone.allowed, true);
+    assert.equal(alone.waived, true);
+    assert.equal(alone.message, null);
   });
 
   it('soslu enginar salatasını tek başına kabul eder ve tekli şartını kaldırır', () => {

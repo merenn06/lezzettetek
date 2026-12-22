@@ -258,7 +258,11 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
           </div>
         </div>
 
-        <ProductDetailInfoAccordion sections={descriptionSections} extraContent={product.content} />
+        <ProductDetailInfoAccordion
+          sections={descriptionSections}
+          extraContent={product.content}
+          preserveLineBreaks={product.slug?.trim() === '9-kavanoz-lezzet-paketi'}
+        />
 
         <ProductDetailRelatedProducts products={relatedProducts} />
 

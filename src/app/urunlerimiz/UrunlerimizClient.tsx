@@ -27,6 +27,7 @@ const ADVANTAGE_PACK_SLUGS = [
   'urun-50-taze-enginar',
   'urun-100-taze-enginar',
   'soslu-enginar',
+  '9-kavanoz-lezzet-paketi',
 ] as const;
 
 const ADVANTAGE_PACK_ORDER = new Map<string, number>(
@@ -42,7 +43,7 @@ const jarGridClass =
   'grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-5 md:grid-cols-3 md:gap-y-12 xl:grid-cols-4';
 
 const advantageGridClass =
-  'mt-5 grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-5 md:grid-cols-3 xl:mt-6 xl:grid-cols-5 xl:gap-x-4 xl:gap-y-12';
+  'mt-5 grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-5 md:grid-cols-3 xl:mt-6 xl:grid-cols-3 xl:gap-x-5 xl:gap-y-12';
 
 export default function UrunlerimizClient() {
   const { addItem } = useCart();

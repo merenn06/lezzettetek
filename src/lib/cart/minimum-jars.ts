@@ -18,6 +18,7 @@ export const CAMPAIGN_PACK_SLUGS = [
   'urun-50-taze-enginar',
   'urun-100-taze-enginar',
   'soslu-enginar',
+  '9-kavanoz-lezzet-paketi',
 ] as const;
 
 const CAMPAIGN_PACK_SLUG_SET = new Set<string>(CAMPAIGN_PACK_SLUGS);
@@ -61,7 +62,9 @@ export function isCampaignPack(product: JarProduct): boolean {
 }
 
 export function isSingleJarProduct(product: JarProduct): boolean {
-  if (isFreshArtichokePack(product) || isSosluEnginarPack(product)) return false;
+  if (isCampaignPack(product) || isFreshArtichokePack(product) || isSosluEnginarPack(product)) {
+    return false;
+  }
   return multiPackJarCount(product) == null;
 }
 
