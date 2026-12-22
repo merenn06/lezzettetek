@@ -1,7 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import type { Product, ProductCategory } from '@/types/product';
 import {
   parseCategoryFilterParam,
@@ -17,6 +17,7 @@ import StoreCategorySidebar from '@/components/urunlerimiz/StoreCategorySidebar'
 import StoreMobileCategoryRail from '@/components/urunlerimiz/StoreMobileCategoryRail';
 import FreeShippingAnnouncementBanner from '@/components/urunlerimiz/FreeShippingAnnouncementBanner';
 import JarMixBanner from '@/components/urunlerimiz/JarMixBanner';
+import SearchParamsSync, { type StoreSearchParams } from './SearchParamsSync';
 
 type ProductSort = 'default' | 'name-asc' | 'name-desc' | 'price-asc' | 'price-desc';
 
@@ -61,15 +62,20 @@ export default function UrunlerimizClient({
   const { triggerAnimation } = useFlyToCart();
   const router = useRouter();
   const pathname = usePathname();
-  const searchParams = useSearchParams();
 
   const [products] = useState<Product[]>(initialProducts);
   const [categories] = useState<ProductCategory[]>(initialCategories);
   const [error] = useState<string | null>(initialError);
   const [sort, setSort] = useState<ProductSort>('default');
   const [customBoxEnabled] = useState(initialCustomBoxEnabled);
+  const [urlState, setUrlState] = useState<StoreSearchParams>({
+    kategori: null,
+    q: '',
+    liste: null,
+    search: '',
+  });
 
-  const searchQuery = searchParams.get('q') ?? '';
+  const searchQuery = urlState.q;
 
   const categorySlugSet = useMemo(
     () => new Set(categories.map((category) => category.slug)),
@@ -77,19 +83,25 @@ export default function UrunlerimizClient({
   );
 
   const activeCategory: CategoryFilterId = useMemo(() => {
-    const parsed = parseCategoryFilterParam(searchParams.get('kategori'));
+    const parsed = parseCategoryFilterParam(urlState.kategori);
     if (parsed === 'all') return 'all';
     return categorySlugSet.has(parsed) ? parsed : 'all';
-  }, [searchParams, categorySlugSet]);
+  }, [urlState.kategori, categorySlugSet]);
+
+  const handleSearchParams = useCallback((params: StoreSearchParams) => {
+    setUrlState(params);
+  }, []);
 
   const setQueryState = useCallback(
     (mutate: (params: URLSearchParams) => void) => {
-      const params = new URLSearchParams(searchParams.toString());
+      const currentSearch =
+        urlState.search || (typeof window !== 'undefined' ? window.location.search : '');
+      const params = new URLSearchParams(currentSearch);
       mutate(params);
       const query = params.toString();
       router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
     },
-    [pathname, router, searchParams]
+    [pathname, router, urlState.search]
   );
 
   const setActiveCategory = useCallback(
@@ -103,12 +115,12 @@ export default function UrunlerimizClient({
   );
 
   useEffect(() => {
-    if (searchParams.get('liste') === 'cok-satan') {
+    if (urlState.liste === 'cok-satan') {
       setQueryState((params) => {
         params.delete('liste');
       });
     }
-  }, [searchParams, setQueryState]);
+  }, [urlState.liste, setQueryState]);
 
   const filteredProducts = useMemo(() => {
     let list = products.filter((product) =>
@@ -184,7 +196,7 @@ export default function UrunlerimizClient({
   );
 
   const showJarBanner =
-    activeCategory !== 'taze-enginar' && searchParams.get('kategori') !== 'taze-enginar';
+    activeCategory !== 'taze-enginar' && urlState.kategori !== 'taze-enginar';
 
   useEffect(() => {
     if (advantageProducts.length === 0) return;
@@ -205,6 +217,9 @@ export default function UrunlerimizClient({
 
   return (
     <div className="w-full bg-white text-[#242424]">
+      <Suspense fallback={null}>
+        <SearchParamsSync onChange={handleSearchParams} />
+      </Suspense>
       <h1 className="sr-only">Bahçeden Sofranıza — Tek Lezzet Ürünleri</h1>
       <FreeShippingAnnouncementBanner />
       <StoreAdvantageStrip shipLabel="Üyeliksiz kolay sipariş" />

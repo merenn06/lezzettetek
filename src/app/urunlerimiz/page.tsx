@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { Suspense } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { fetchCustomBoxSettings } from '@/lib/custom-box/server';
 import { applyRetailSinglePrices } from '@/lib/products/retail-single-price';
@@ -96,19 +95,11 @@ export default async function UrunlerimizPage() {
   ]);
 
   return (
-    <Suspense
-      fallback={
-        <div className="w-full bg-white min-h-[50vh] flex items-center justify-center text-gray-600">
-          Ürünler yükleniyor...
-        </div>
-      }
-    >
-      <UrunlerimizClient
-        initialProducts={catalog.products}
-        initialCategories={catalog.categories}
-        initialCustomBoxEnabled={customBoxEnabled}
-        initialError={catalog.error}
-      />
-    </Suspense>
+    <UrunlerimizClient
+      initialProducts={catalog.products}
+      initialCategories={catalog.categories}
+      initialCustomBoxEnabled={customBoxEnabled}
+      initialError={catalog.error}
+    />
   );
 }
