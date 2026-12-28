@@ -2,28 +2,20 @@ import type { Metadata } from 'next';
 import { Caveat, Fraunces } from 'next/font/google';
 import { supabase } from '@/lib/supabaseClient';
 import { HARVEST_INFO } from '@/lib/manav/harvest-info';
-import { isManavEnabled } from '@/lib/manav/is-manav-enabled';
 import { MARKET_SALES_CHANNEL, normalizeMarketProduct } from '@/lib/manav/market-product';
 import { applyRetailSinglePrices } from '@/lib/products/retail-single-price';
 import { RETAIL_SALES_CHANNEL } from '@/lib/products/retail-store';
 import type { Product } from '@/types/product';
-import ComingSoon from './ComingSoon';
 import JarBand from './JarBand';
 import MarketStall from './MarketStall';
 
 export const revalidate = 60;
 
-export const metadata: Metadata = isManavEnabled()
-  ? {
-      title: "Ayşe Teyze'nin Pazarı | Tek Lezzet",
-      description:
-        "Ayşe Teyze'nin bahçesinden taze meyve ve sebze, kavanozlarınızla aynı kutuda.",
-    }
-  : {
-      title: "Ayşe Teyze'nin Pazarı – Çok Yakında | Tek Lezzet",
-      description: "Ayşe Teyze'nin tezgâhından mevsim meyve ve sebzeleri çok yakında kapınızda.",
-      robots: { index: false, follow: true },
-    };
+export const metadata: Metadata = {
+  title: "Ayşe Teyze'nin Pazarı | Tek Lezzet",
+  description:
+    "Ayşe Teyze'nin bahçesinden taze meyve ve sebze, kavanozlarınızla aynı kutuda.",
+};
 
 const fraunces = Fraunces({
   subsets: ['latin', 'latin-ext'],
@@ -77,8 +69,6 @@ async function fetchBandProducts(): Promise<Product[]> {
 }
 
 export default async function MarketPage() {
-  if (!isManavEnabled()) return <ComingSoon />;
-
   const [products, bandProducts] = await Promise.all([fetchMarketProducts(), fetchBandProducts()]);
   const todayNames = products
     .filter((product) => product.is_available_today === true)

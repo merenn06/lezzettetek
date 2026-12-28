@@ -1,6 +1,5 @@
 import { supabase } from '@/lib/supabaseClient';
 import { evaluateJarMinimum } from '@/lib/cart/minimum-jars';
-import { isManavEnabled } from '@/lib/manav/is-manav-enabled';
 import { isMarketProduct, marketBlockReason } from '@/lib/manav/market-product';
 import {
   RETAIL_SINGLE_PACK_REFERENCE,
@@ -148,10 +147,6 @@ export async function resolveOrderItemsFromDatabase(
     const product = productById.get(productId);
     if (!product) {
       throw new Error('Sepetinizde geçersiz veya satışta olmayan ürün bulunuyor.');
-    }
-
-    if (isMarketProduct(product) && !isManavEnabled()) {
-      throw new Error('Bu ürün henüz satışta değil');
     }
 
     if (product.is_active === false) {

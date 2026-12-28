@@ -1,10 +1,9 @@
-import { notFound, redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@supabase/supabase-js';
 import type { Product } from '@/types/product';
 import { getProductReviews } from '@/lib/reviews/actions';
 import { generateProductSchema } from '@/lib/seo/productSchema';
-import { MARKET_PATH, MARKET_SALES_CHANNEL } from '@/lib/manav/market-product';
 import ProductDetailClient from './ProductDetailClient';
 import { filterRetailStoreProducts, RETAIL_SALES_CHANNEL } from '@/lib/products/retail-store';
 import { applyRetailSinglePrices } from '@/lib/products/retail-single-price';
@@ -56,14 +55,6 @@ export default async function ProductDetailPage({
     .maybeSingle();
 
   if (error || !productRow) {
-    // Manav ürünlerinin detay sayfası yok; adresleri pazar sayfasına gider.
-    const { data: marketRow } = await supabase
-      .from('products')
-      .select('id')
-      .eq('slug', slug)
-      .eq('sales_channel', MARKET_SALES_CHANNEL)
-      .maybeSingle();
-    if (marketRow) redirect(MARKET_PATH);
     notFound();
   }
 

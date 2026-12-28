@@ -1,4 +1,3 @@
-import { isManavEnabled } from '@/lib/manav/is-manav-enabled';
 import type { MarketOriginType, MarketSection, Product } from '@/types/product';
 
 export const MARKET_SALES_CHANNEL = 'manav' as const;
@@ -21,7 +20,7 @@ export function isMarketProduct(product: { sales_channel?: string | null }): boo
   return product.sales_channel === MARKET_SALES_CHANNEL;
 }
 
-export type MarketBlockReason = 'market_closed' | 'inactive' | 'not_today' | 'no_price';
+export type MarketBlockReason = 'inactive' | 'not_today' | 'no_price';
 
 type MarketAvailability = {
   is_active?: boolean | null;
@@ -31,7 +30,6 @@ type MarketAvailability = {
 
 /** Manav ürünü şu an satılamıyorsa nedeni. Sepet, kart ve sipariş API'si aynı kuralı kullanır. */
 export function marketBlockReason(product: MarketAvailability): MarketBlockReason | null {
-  if (!isManavEnabled()) return 'market_closed';
   if (product.is_active === false) return 'inactive';
   if (product.is_available_today === false) return 'not_today';
   const price = Number(product.price);

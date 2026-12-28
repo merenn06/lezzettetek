@@ -21,7 +21,6 @@ import {
   mergeCartItemsWithFreshAddons,
 } from '@/lib/custom-box/fresh-addon-cart';
 import { sendGa4AddToCart, tryGa4 } from '@/lib/analytics/ga4-ecommerce';
-import { isManavEnabled } from '@/lib/manav/is-manav-enabled';
 import { isMarketProduct, marketBlockReason } from '@/lib/manav/market-product';
 import { trackRetailAddToCart } from '@/lib/analytics/track-retail-add-to-cart';
 import {
@@ -84,12 +83,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const loaded = loadCartFromStorage();
-    // Pazar kapalıyken önceden eklenmiş manav ürünleri sepetten düşer.
-    setItems(
-      isManavEnabled()
-        ? loaded.items
-        : loaded.items.filter((item) => !isMarketProduct(item.product))
-    );
+    setItems(loaded.items);
     setCustomBoxes(loaded.customBoxes);
     setIsCartHydrated(true);
   }, []);

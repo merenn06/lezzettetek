@@ -1,35 +1,13 @@
 import assert from 'node:assert/strict';
-import { afterEach, beforeEach, describe, it } from 'node:test';
+import { describe, it } from 'node:test';
 import { parseAdminMarketFields } from './admin-fields';
-import { isManavEnabled } from './is-manav-enabled';
 import { marketBlockReason } from './market-product';
 import { buildGa4PurchaseLinesFromSnapshot } from '@/lib/analytics/order-purchase-lines';
 import { buildGa4PurchasePayload } from '@/lib/analytics/ga4-purchase';
 import { getProductDetailPath } from '@/lib/products/product-detail-path';
 import { isRetailStoreProduct } from '@/lib/products/retail-store';
 
-const initialFlag = process.env.NEXT_PUBLIC_MANAV_ENABLED;
-
-function setFlag(value: string | undefined) {
-  if (value === undefined) delete process.env.NEXT_PUBLIC_MANAV_ENABLED;
-  else process.env.NEXT_PUBLIC_MANAV_ENABLED = value;
-}
-
 describe('manav ürünleri', () => {
-  beforeEach(() => setFlag('true'));
-  afterEach(() => setFlag(initialFlag));
-
-  it('anahtar yalnızca "true" iken açıktır, kapalıyken hiçbir ürün satılmaz', () => {
-    const sellable = { is_active: true, is_available_today: true, price: 185 };
-    for (const value of [undefined, '', 'false', '1']) {
-      setFlag(value);
-      assert.equal(isManavEnabled(), false);
-      assert.equal(marketBlockReason(sellable), 'market_closed');
-    }
-    setFlag('true');
-    assert.equal(marketBlockReason(sellable), null);
-  });
-
   it('pasif, bugün olmayan ve fiyatsız ürünü satışa kapatır', () => {
     assert.equal(marketBlockReason({ is_active: false, price: 10 }), 'inactive');
     assert.equal(marketBlockReason({ is_available_today: false, price: 10 }), 'not_today');
