@@ -1,11 +1,11 @@
 /**
  * Perakende kargo ücreti — tüm UI ve sunucu hesapları bu modülü kullanır.
  */
-export const BASE_SHIPPING_FEE = 100.0;
+export const BASE_SHIPPING_FEE = 200.0;
 /** Müşteri kargo ücreti için tek eşik. Sepet, checkout ve sipariş API bu sabiti kullanır. */
-export const FREE_SHIPPING_THRESHOLD = 2500.0;
+export const FREE_SHIPPING_THRESHOLD = 3000.0;
 
-/** 2500 → "2.500" (ortam diline bağlı kalmadan) */
+/** 3000 → "3.000" (ortam diline bağlı kalmadan) */
 export function formatFreeShippingThresholdLabel(
   amount: number = FREE_SHIPPING_THRESHOLD
 ): string {
@@ -16,14 +16,14 @@ export function formatFreeShippingThresholdLabel(
 }
 
 export function formatFreeShippingAnnouncement(): string {
-  return `${formatFreeShippingThresholdLabel()} TL VE ÜZERİ KARGO BEDAVA!`;
+  return `${formatFreeShippingThresholdLabel()} TL ve Üzeri Kargo Bedava!`;
 }
 
 /** Kapıda ödeme hizmet bedeli (TL). Ürün + kargo dışında ek ücret yok. */
 export const COD_FEE = 0;
 
 /**
- * Kargo ücreti (indirim sonrası ürün toplamına göre).
+ * Kargo ücreti (indirimler düşülmeden önceki ürün toplamına göre).
  */
 export function calculateShipping(shippingEligibleProductSubtotal: number): number {
   if (shippingEligibleProductSubtotal <= 0) {
@@ -44,6 +44,17 @@ export function remainingForFreeShipping(shippingEligibleProductSubtotal: number
     return 0;
   }
   return roundCurrency(FREE_SHIPPING_THRESHOLD - shippingEligibleProductSubtotal);
+}
+
+/** Sepet ve ödeme ekranlarındaki ortak kargo mesajı */
+export function freeShippingStatusMessage(productSubtotal: number): string {
+  const remaining = remainingForFreeShipping(productSubtotal);
+  if (remaining <= 0) return 'Kargonuz ücretsiz!';
+  const label = remaining.toLocaleString('tr-TR', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  });
+  return `Ücretsiz kargoya ${label} TL kaldı!`;
 }
 
 export function freeShippingProgressPercent(shippingEligibleProductSubtotal: number): number {

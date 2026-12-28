@@ -36,16 +36,12 @@ export function buildIyzicoCheckoutBasket(
   input: BuildIyzicoCheckoutBasketInput
 ): IyzicoCheckoutBasketResult {
   const { totals, payableTotal } = input;
-  const productAfterOnline = roundCurrency(
-    totals.shippingEligibleSubtotal - totals.onlinePaymentDiscountAmount
-  );
-
   const lineGross = input.orderItems.map((item) => orderItemLineTotal(item));
   const allocated = allocateIyzicoProductLinePrices({
     lineGross,
     productSubtotal: totals.productSubtotal,
     shippingEligibleSubtotal: totals.shippingEligibleSubtotal,
-    productAfterOnline,
+    productAfterOnline: totals.productAfterDiscounts,
   });
 
   const physical = buildIyzicoPhysicalBasketItems(

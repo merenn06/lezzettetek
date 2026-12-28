@@ -38,7 +38,7 @@ export async function fetchCustomerOrderByIdForSession(
   const { data, error } = await supabase
     .from('orders')
     .select(
-      'id, created_at, user_id, status, payment_method, total_price, shipping_fee, discount_amount, online_payment_discount_amount'
+      'id, created_at, user_id, status, payment_method, total_price, shipping_fee, discount_amount, online_payment_discount_amount, notes'
     )
     .eq('id', orderId)
     .maybeSingle();

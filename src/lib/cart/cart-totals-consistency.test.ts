@@ -4,11 +4,11 @@ import { buildCartOrderTotals } from './use-cart-order-totals';
 import { computeOrderTotals } from '../shipping/order-totals';
 
 describe('cart / mini-cart / checkout total consistency', () => {
-  it('1195 TL sepet: kargo 100, genel 1295; online alternatif 1259,15', () => {
+  it('1195 TL sepet: kargo 200, genel 1395; online alternatif 1359,15', () => {
     const view = buildCartOrderTotals(1195, { percent: 3, maxAmount: null, minCartAmount: 0 });
-    assert.equal(view.baseline.shippingFee, 100);
-    assert.equal(view.baseline.total, 1295);
-    assert.equal(view.online.total, 1259.15);
+    assert.equal(view.baseline.shippingFee, 200);
+    assert.equal(view.baseline.total, 1395);
+    assert.equal(view.online.total, 1359.15);
     assert.equal(view.onlineSavings, 35.85);
 
     const checkoutCod = computeOrderTotals({
@@ -21,25 +21,25 @@ describe('cart / mini-cart / checkout total consistency', () => {
     assert.equal(checkoutCod.total, view.baseline.total);
   });
 
-  it('1500 TL: kargo 100; iyzico/havale/kapıda aynı (online % kapalı)', () => {
+  it('1500 TL: kargo 200; iyzico/havale/kapıda aynı (online % kapalı)', () => {
     const view = buildCartOrderTotals(1500, null);
-    assert.equal(view.baseline.shippingFee, 100);
-    assert.equal(view.baseline.total, 1600);
-    assert.equal(view.online.shippingFee, 100);
-    assert.equal(view.online.total, 1600);
+    assert.equal(view.baseline.shippingFee, 200);
+    assert.equal(view.baseline.total, 1700);
+    assert.equal(view.online.shippingFee, 200);
+    assert.equal(view.online.total, 1700);
   });
 
-  it('2500 TL ücretsiz kargo tüm kanallarda', () => {
-    const view = buildCartOrderTotals(2500, { percent: 3, maxAmount: null, minCartAmount: 0 });
+  it('3000 TL ücretsiz kargo tüm kanallarda', () => {
+    const view = buildCartOrderTotals(3000, { percent: 3, maxAmount: null, minCartAmount: 0 });
     assert.equal(view.baseline.shippingFee, 0);
-    assert.equal(view.baseline.total, 2500);
-    assert.equal(view.online.total, 2425);
+    assert.equal(view.baseline.total, 3000);
+    assert.equal(view.online.total, 2910);
   });
 
-  it('2499 TL kargo ücretli, 2501 TL ücretsiz', () => {
-    const below = buildCartOrderTotals(2499, { percent: 3, maxAmount: null, minCartAmount: 0 });
-    const above = buildCartOrderTotals(2501, { percent: 3, maxAmount: null, minCartAmount: 0 });
-    assert.equal(below.baseline.shippingFee, 100);
+  it('2999 TL kargo ücretli, 3001 TL ücretsiz', () => {
+    const below = buildCartOrderTotals(2999, { percent: 3, maxAmount: null, minCartAmount: 0 });
+    const above = buildCartOrderTotals(3001, { percent: 3, maxAmount: null, minCartAmount: 0 });
+    assert.equal(below.baseline.shippingFee, 200);
     assert.equal(above.baseline.shippingFee, 0);
   });
 });

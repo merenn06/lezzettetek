@@ -12,6 +12,7 @@ export type OrderViewAccessRow = {
   discount_amount?: number | string | null;
   online_payment_discount_amount?: number | string | null;
   shipping_fee?: number | string | null;
+  notes?: string | null;
 };
 
 /** Sunucu: görüntüleme token doğrulandıktan sonra service role ile minimal sipariş okuma. */
@@ -24,7 +25,7 @@ export async function fetchOrderIfViewTokenValid(
   const { data, error } = await supabase
     .from('orders')
     .select(
-      'id, created_at, total_price, payment_method, payment_status, status, payment_error_message, discount_amount, online_payment_discount_amount, shipping_fee'
+      'id, created_at, total_price, payment_method, payment_status, status, payment_error_message, discount_amount, online_payment_discount_amount, shipping_fee, notes'
     )
     .eq('id', orderId)
     .maybeSingle();

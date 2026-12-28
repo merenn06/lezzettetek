@@ -25,6 +25,7 @@ type OrderRow = {
   discount_amount?: number | string | null;
   online_payment_discount_amount?: number | string | null;
   shipping_fee?: number | string | null;
+  notes?: string | null;
 };
 
 export async function buildOrderEmailContextFromId(
@@ -35,7 +36,7 @@ export async function buildOrderEmailContextFromId(
   const { data: order, error } = await supabase
     .from('orders')
     .select(
-      'id, created_at, customer_name, email, customer_email, phone, address, city, district, payment_method, shipping_payment_type, total_price, discount_amount, online_payment_discount_amount, shipping_fee'
+      'id, created_at, customer_name, email, customer_email, phone, address, city, district, payment_method, shipping_payment_type, total_price, discount_amount, online_payment_discount_amount, shipping_fee, notes'
     )
     .eq('id', orderId)
     .maybeSingle();

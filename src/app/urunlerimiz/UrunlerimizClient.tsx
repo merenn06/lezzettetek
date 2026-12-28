@@ -16,7 +16,6 @@ import StoreAdvantageStrip from '@/components/urunlerimiz/StoreAdvantageStrip';
 import StoreCategorySidebar from '@/components/urunlerimiz/StoreCategorySidebar';
 import StoreMobileCategoryRail from '@/components/urunlerimiz/StoreMobileCategoryRail';
 import FreeShippingAnnouncementBanner from '@/components/urunlerimiz/FreeShippingAnnouncementBanner';
-import JarMixBanner from '@/components/urunlerimiz/JarMixBanner';
 import SearchParamsSync, { type StoreSearchParams } from './SearchParamsSync';
 
 type ProductSort = 'default' | 'name-asc' | 'name-desc' | 'price-asc' | 'price-desc';
@@ -300,7 +299,6 @@ export default function UrunlerimizClient({
                   </h3>
                   {showJarBanner && (
                     <div className="mt-4">
-                      <JarMixBanner />
                     </div>
                   )}
                   <div className={`${jarGridClass} ${showJarBanner ? '' : 'mt-5 xl:mt-6'}`}>

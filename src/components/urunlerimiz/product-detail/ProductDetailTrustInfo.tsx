@@ -1,15 +1,15 @@
 'use client';
 
-import { Lock, ShieldCheck, Truck, Home } from 'lucide-react';
+import { Lock, ShieldCheck, Truck, Home, Tag } from 'lucide-react';
 import { useFreeShippingPromoActive } from '@/contexts/FreeShippingPromoContext';
-import { FREE_SHIPPING_THRESHOLD } from '@/lib/shipping';
+import { formatFreeShippingAnnouncement } from '@/lib/shipping';
+import { BASKET_DISCOUNT_ANNOUNCEMENT } from '@/lib/shipping/basket-discount';
 import { FREE_SHIPPING_PROMO_TRUST_LABEL } from '@/lib/shipping/free-shipping-promo';
 
-const freeShippingLabel = `${FREE_SHIPPING_THRESHOLD.toLocaleString('tr-TR', {
-  maximumFractionDigits: 0,
-})} TL ve üzeri ücretsiz kargo`;
+const freeShippingLabel = formatFreeShippingAnnouncement();
 
 const TRUST_ITEMS = [
+  { label: BASKET_DISCOUNT_ANNOUNCEMENT, Icon: Tag },
   { label: 'Güvenli ödeme', Icon: Lock },
   { label: 'Kapıda ödeme seçeneği', Icon: Home },
   {

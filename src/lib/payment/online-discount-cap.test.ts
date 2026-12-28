@@ -36,13 +36,13 @@ describe('onaylanan online indirim matrisi (sınırsız cap)', () => {
     shipping: number;
     total: number;
   }> = [
-    { subtotal: 500, discount: 15, shipping: 100, total: 585 },
-    { subtotal: 995, discount: 29.85, shipping: 100, total: 1065.15 },
-    { subtotal: 1500, discount: 45, shipping: 100, total: 1555 },
-    { subtotal: 1990, discount: 59.7, shipping: 100, total: 2030.3 },
-    { subtotal: 2795, discount: 83.85, shipping: 0, total: 2711.15 },
+    { subtotal: 500, discount: 15, shipping: 200, total: 685 },
+    { subtotal: 995, discount: 29.85, shipping: 200, total: 1165.15 },
+    { subtotal: 1500, discount: 45, shipping: 200, total: 1655 },
+    { subtotal: 1990, discount: 59.7, shipping: 200, total: 2130.3 },
+    { subtotal: 2795, discount: 83.85, shipping: 200, total: 2911.15 },
     { subtotal: 4995, discount: 149.85, shipping: 0, total: 4845.15 },
-    { subtotal: 10_000, discount: 300, shipping: 0, total: 9700 },
+    { subtotal: 10_000, discount: 300, shipping: 0, total: 9500 },
   ];
 
   for (const c of cases) {
@@ -71,15 +71,15 @@ describe('NULL cap = sınırsız; 0 cap = indirim yok', () => {
     assert.equal(t.onlinePaymentDiscountAmount, 59.7);
     const zeroCap = iyzico(1990, { percent: 3, maxAmount: 0, minCartAmount: 0 });
     assert.equal(zeroCap.onlinePaymentDiscountAmount, 0);
-    assert.equal(zeroCap.total, 2090);
+    assert.equal(zeroCap.total, 2190);
   });
 });
 
 describe('kargo eşiği indirim öncesi', () => {
-  it('2499 → 100 kargo; 2500 ve 2501 → ücretsiz', () => {
-    assert.equal(iyzico(2499).shippingFee, 100);
-    assert.equal(iyzico(2500).shippingFee, 0);
-    assert.equal(iyzico(2501).shippingFee, 0);
+  it('2999 → 200 kargo; 3000 ve 3001 → ücretsiz', () => {
+    assert.equal(iyzico(2999).shippingFee, 200);
+    assert.equal(iyzico(3000).shippingFee, 0);
+    assert.equal(iyzico(3001).shippingFee, 0);
   });
 });
 
@@ -112,7 +112,7 @@ describe('boş sepet ve diğer ödeme yöntemleri', () => {
         onlinePaymentDiscount: UNLIMITED_DISCOUNT,
       });
       assert.equal(t.onlinePaymentDiscountAmount, 0);
-      assert.equal(t.total, 2795);
+      assert.equal(t.total, 2995);
     }
   });
 });
@@ -161,6 +161,6 @@ describe('kargo çift uygulanmaz', () => {
 describe('iyzico tahsilat tutarı (kuruş)', () => {
   it('995 senaryosu basket toplamı', () => {
     const t = iyzico(995);
-    assert.equal(t.total, 1065.15);
+    assert.equal(t.total, 1165.15);
   });
 });

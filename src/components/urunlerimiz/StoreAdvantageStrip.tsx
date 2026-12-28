@@ -2,13 +2,14 @@
 
 import { useOnlinePaymentDiscountConfig } from '@/components/payment/OnlinePaymentDiscountNotice';
 import { useFreeShippingPromoActive } from '@/contexts/FreeShippingPromoContext';
-import { FREE_SHIPPING_THRESHOLD } from '@/lib/shipping';
+import { formatFreeShippingAnnouncement } from '@/lib/shipping';
+import {
+  BASKET_DISCOUNT_ANNOUNCEMENT,
+  combinedOnlineDiscountAnnouncement,
+} from '@/lib/shipping/basket-discount';
 import { FREE_SHIPPING_PROMO_LABEL } from '@/lib/shipping/free-shipping-promo';
 
-const freeShippingStripLabel = `${FREE_SHIPPING_THRESHOLD.toLocaleString('tr-TR', {
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
-})} TL ve üzeri ücretsiz kargo`;
+const freeShippingStripLabel = formatFreeShippingAnnouncement();
 
 const BASE_ITEMS = [
   { id: 'since', label: "2004'ten beri" },
@@ -22,7 +23,7 @@ type StoreAdvantageStripProps = {
 };
 
 export default function StoreAdvantageStrip({ shipLabel }: StoreAdvantageStripProps = {}) {
-  const { active, marketingLine } = useOnlinePaymentDiscountConfig();
+  const { active, marketingLine, percent } = useOnlinePaymentDiscountConfig();
   const promoActive = useFreeShippingPromoActive();
   const shipText = shipLabel ?? (promoActive ? FREE_SHIPPING_PROMO_LABEL : freeShippingStripLabel);
 
@@ -39,6 +40,16 @@ export default function StoreAdvantageStrip({ shipLabel }: StoreAdvantageStripPr
           <li className="flex items-center gap-2 whitespace-nowrap font-semibold text-[#35452E]">
             <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#35452E]" aria-hidden />
             {marketingLine}
+          </li>
+        )}
+        <li className="flex items-center gap-2 text-center font-semibold text-[#35452E]">
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#35452E]" aria-hidden />
+          {BASKET_DISCOUNT_ANNOUNCEMENT}
+        </li>
+        {active && percent > 0 && (
+          <li className="flex items-center gap-2 text-center font-semibold text-[#35452E]">
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#35452E]" aria-hidden />
+            {combinedOnlineDiscountAnnouncement(percent)}
           </li>
         )}
         {BASE_ITEMS.slice(1).map((item) => (

@@ -6,52 +6,52 @@ import { calculateShipping } from '../shipping';
 describe('online payment discount (iyzico)', () => {
   const PCT = 3;
 
-  it('1195 TL ürün + online = 1159,15 + 100 kargo', () => {
+  it('1195 TL ürün + online = 1159,15 + 200 kargo', () => {
     const t = computeOrderTotals({
       productSubtotal: 1195,
       paymentMethod: 'iyzico',
       onlinePaymentDiscountPercent: PCT,
     });
     assert.equal(t.onlinePaymentDiscountAmount, 35.85);
-    assert.equal(t.shippingFee, 100);
-    assert.equal(calculateShipping(t.shippingEligibleSubtotal), 100);
-    assert.equal(t.total, 1259.15);
+    assert.equal(t.shippingFee, 200);
+    assert.equal(calculateShipping(t.shippingEligibleSubtotal), 200);
+    assert.equal(t.total, 1359.15);
   });
 
-  it('1990 TL ürün + online = 2030,30 ve 100 TL kargo', () => {
+  it('1990 TL ürün + online = 2130,30 ve 200 TL kargo', () => {
     const t = computeOrderTotals({
       productSubtotal: 1990,
       paymentMethod: 'iyzico',
       onlinePaymentDiscountPercent: PCT,
     });
-    assert.equal(t.shippingFee, 100);
+    assert.equal(t.shippingFee, 200);
     assert.equal(t.onlinePaymentDiscountAmount, 59.7);
-    assert.equal(t.total, 2030.3);
+    assert.equal(t.total, 2130.3);
   });
 
-  it('2500 TL ürün + online = 2425 ve ücretsiz kargo', () => {
+  it('3000 TL ürün + online = 2910 ve ücretsiz kargo', () => {
     const t = computeOrderTotals({
-      productSubtotal: 2500,
+      productSubtotal: 3000,
       paymentMethod: 'iyzico',
       onlinePaymentDiscountPercent: PCT,
     });
     assert.equal(t.shippingFee, 0);
-    assert.equal(t.onlinePaymentDiscountAmount, 75);
-    assert.equal(t.total, 2425);
+    assert.equal(t.onlinePaymentDiscountAmount, 90);
+    assert.equal(t.total, 2910);
   });
 
-  it('2499, 2500 ve 2501 TL kargo sınırı online indirimden bağımsız', () => {
+  it('2999, 3000 ve 3001 TL kargo sınırı online indirimden bağımsız', () => {
     assert.equal(
       computeOrderTotals({
-        productSubtotal: 2499,
+        productSubtotal: 2999,
         paymentMethod: 'iyzico',
         onlinePaymentDiscountPercent: PCT,
       }).shippingFee,
-      100
+      200
     );
     assert.equal(
       computeOrderTotals({
-        productSubtotal: 2500,
+        productSubtotal: 3000,
         paymentMethod: 'iyzico',
         onlinePaymentDiscountPercent: PCT,
       }).shippingFee,
@@ -59,7 +59,7 @@ describe('online payment discount (iyzico)', () => {
     );
     assert.equal(
       computeOrderTotals({
-        productSubtotal: 2501,
+        productSubtotal: 3001,
         paymentMethod: 'iyzico',
         onlinePaymentDiscountPercent: PCT,
       }).shippingFee,
@@ -67,7 +67,7 @@ describe('online payment discount (iyzico)', () => {
     );
   });
 
-  it('1990 TL ürün + kapıda = 2090 ve 100 TL kargo', () => {
+  it('1990 TL ürün + kapıda = 2190 ve 200 TL kargo', () => {
     const t = computeOrderTotals({
       productSubtotal: 1990,
       paymentMethod: 'kapida',
@@ -75,8 +75,8 @@ describe('online payment discount (iyzico)', () => {
       onlinePaymentDiscountPercent: PCT,
     });
     assert.equal(t.onlinePaymentDiscountAmount, 0);
-    assert.equal(t.shippingFee, 100);
-    assert.equal(t.total, 2090);
+    assert.equal(t.shippingFee, 200);
+    assert.equal(t.total, 2190);
   });
 
   it('online ödemeden kapıda ödemeye geçiş indirimi kaldırır', () => {
@@ -102,8 +102,8 @@ describe('online payment discount (iyzico)', () => {
       onlinePaymentDiscountPercent: 0,
     });
     assert.equal(t.onlinePaymentDiscountAmount, 0);
-    assert.equal(t.shippingFee, 100);
-    assert.equal(t.total, 2090);
+    assert.equal(t.shippingFee, 200);
+    assert.equal(t.total, 2190);
   });
 
   it('kampanya 995 paket fiyatı + online indirim', () => {
@@ -113,8 +113,8 @@ describe('online payment discount (iyzico)', () => {
       onlinePaymentDiscountPercent: PCT,
     });
     assert.equal(t.onlinePaymentDiscountAmount, 29.85);
-    assert.equal(t.shippingFee, 100);
-    assert.equal(t.total, 1065.15);
+    assert.equal(t.shippingFee, 200);
+    assert.equal(t.total, 1165.15);
   });
 
   it('özel kutu indirimli finalPrice + online indirim', () => {
@@ -125,7 +125,7 @@ describe('online payment discount (iyzico)', () => {
       onlinePaymentDiscountPercent: PCT,
     });
     assert.equal(t.onlinePaymentDiscountAmount, 25.5);
-    assert.equal(t.total, 924.5);
+    assert.equal(t.total, 1024.5);
   });
 
   it('normal ürün + kutu aynı sepet (1195 + 569,70 kutu)', () => {
@@ -136,8 +136,8 @@ describe('online payment discount (iyzico)', () => {
     });
     assert.equal(t.shippingEligibleSubtotal, 1764.7);
     assert.equal(t.onlinePaymentDiscountAmount, 52.94);
-    assert.equal(t.shippingFee, 100);
-    assert.equal(t.total, 1811.76);
+    assert.equal(t.shippingFee, 200);
+    assert.equal(t.total, 1911.76);
   });
 
   it('4995 TL cap 100 TL indirim', () => {
@@ -158,9 +158,9 @@ describe('online payment discount (iyzico)', () => {
       paymentMethod: 'iyzico',
       onlinePaymentDiscountPercent: PCT,
     });
-    assert.equal(t.shippingEligibleSubtotal, 1900);
-    assert.equal(t.onlinePaymentDiscountAmount, 57);
-    assert.equal(t.shippingFee, 100);
-    assert.equal(t.total, 1943);
+    assert.equal(t.shippingEligibleSubtotal, 2000);
+    assert.equal(t.onlinePaymentDiscountAmount, 60);
+    assert.equal(t.shippingFee, 200);
+    assert.equal(t.total, 2040);
   });
 });

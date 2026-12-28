@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { useCart } from "@/contexts/CartContext";
 import { useSiteChrome } from "@/contexts/SiteChromeContext";
+import { MARKET_ENABLED } from "@/lib/manav/market-product";
 import AccountButton from "./AccountButton";
 import AuthModal from "./AuthModal";
 import HeaderSearch from "./HeaderSearch";
@@ -46,7 +47,9 @@ export default function Header() {
   const links: Array<{ href: string; label: string; isNew?: boolean }> = [
     { href: "/", label: "Ana Sayfa" },
     { href: "/urunlerimiz", label: "Ürünlerimiz" },
-    { href: "/ayse-teyzenin-pazari", label: "Ayşe Teyze'nin Pazarı", isNew: true },
+    ...(MARKET_ENABLED
+      ? [{ href: "/ayse-teyzenin-pazari", label: "Ayşe Teyze'nin Pazarı", isNew: true }]
+      : []),
     { href: "/toptan-satis", label: "Toptan Satış" },
     { href: "/tarifler", label: "Tarifler" },
     { href: "/hakkimizda", label: "Hakkımızda" },

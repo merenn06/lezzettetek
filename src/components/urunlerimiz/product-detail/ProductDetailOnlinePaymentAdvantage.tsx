@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
-import { calculateOnlinePaymentDiscountAmount } from '@/lib/payment/online-discount-math';
+import { computeOrderTotals } from '@/lib/shipping/order-totals';
 import { formatTurkishLira } from '@/lib/format/currency';
 import { useFreeShippingPromoActive } from '@/contexts/FreeShippingPromoContext';
 import { useOnlinePaymentDiscountConfig } from '@/components/payment/OnlinePaymentDiscountNotice';
@@ -16,23 +16,18 @@ export default function ProductDetailOnlinePaymentAdvantage({
   lineSubtotal,
   className = '',
 }: ProductDetailOnlinePaymentAdvantageProps) {
-  const { active, marketingLine, previewMode, maxAmount, percent, minCartAmount } =
+  const { active, marketingLine, previewMode, percent, discountParams } =
     useOnlinePaymentDiscountConfig();
   const promoActive = useFreeShippingPromoActive();
 
-  const savings = useMemo(() => {
-    if (!active || percent <= 0 || lineSubtotal <= 0) return 0;
-    return calculateOnlinePaymentDiscountAmount(
-      lineSubtotal,
-      percent,
-      maxAmount,
-      minCartAmount
-    );
-  }, [active, percent, maxAmount, minCartAmount, lineSubtotal]);
-
-  const payAmount = useMemo(
-    () => Math.max(0, lineSubtotal - savings),
-    [lineSubtotal, savings]
+  const { totalDiscountAmount: savings, productAfterDiscounts: payAmount } = useMemo(
+    () =>
+      computeOrderTotals({
+        productSubtotal: lineSubtotal,
+        paymentMethod: 'iyzico',
+        onlinePaymentDiscount: discountParams,
+      }),
+    [lineSubtotal, discountParams]
   );
 
   if (!active || percent <= 0 || lineSubtotal <= 0) return null;

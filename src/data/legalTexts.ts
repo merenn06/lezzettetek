@@ -1,3 +1,5 @@
+import { BASE_SHIPPING_FEE, formatFreeShippingThresholdLabel } from '@/lib/shipping';
+
 export const TESLIMAT_VE_IADE_SARTLARI = `**TESLİMAT VE İADE ŞARTLARI**
 
 **1. Teslimat**
@@ -8,7 +10,9 @@ export const TESLIMAT_VE_IADE_SARTLARI = `**TESLİMAT VE İADE ŞARTLARI**
 
 **2. Kargo Ücretleri**
 
-* Kargo ücreti ve varsa ücretsiz kargo koşulları, sipariş oluşturulurken ödeme ekranında açıkça belirtilir.
+* Ürün toplamı ${formatFreeShippingThresholdLabel()} TL altında olan siparişlerde kargo ücreti ${BASE_SHIPPING_FEE} TL'dir.
+* Ürün toplamı ${formatFreeShippingThresholdLabel()} TL ve üzerinde olan siparişlerde kargo ücretsizdir. Tutar, indirimler düşülmeden önceki ürün toplamına göre hesaplanır.
+* Kargo ücreti ve varsa dönemsel kargo kampanyaları, sipariş oluşturulurken ödeme ekranında açıkça belirtilir.
 
 **3. Teslimat Kontrolü**
 

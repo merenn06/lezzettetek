@@ -22,10 +22,10 @@ describe('checkout API — client price spoofing', () => {
       onlinePaymentDiscount: discount,
     });
 
-    assert.ok(spoofed.total < 150);
+    assert.ok(spoofed.total < 250);
     assert.equal(trusted.onlinePaymentDiscountAmount, 59.7);
-    assert.equal(trusted.shippingFee, 100);
-    assert.equal(trusted.total, 2030.3);
+    assert.equal(trusted.shippingFee, 200);
+    assert.equal(trusted.total, 2130.3);
     assert.notEqual(spoofed.total, trusted.total);
   });
 
@@ -44,7 +44,7 @@ describe('checkout API — client price spoofing', () => {
       onlinePaymentDiscount: { percent: attackerPct, maxAmount: 100, minCartAmount: 0 },
     });
     assert.equal(legit.onlinePaymentDiscountAmount, 0);
-    assert.equal(legit.total, 1295);
+    assert.equal(legit.total, 1395);
     assert.ok(attack.total < legit.total);
     assert.equal(
       computeOrderTotals({

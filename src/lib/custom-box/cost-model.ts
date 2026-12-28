@@ -1,5 +1,5 @@
 import { roundCurrency } from '@/lib/coupons';
-import { FREE_SHIPPING_THRESHOLD } from '@/lib/shipping';
+import { BASE_SHIPPING_FEE, FREE_SHIPPING_THRESHOLD } from '@/lib/shipping';
 
 export type CustomBoxCostSettings = {
   adExpensePercent: number;
@@ -35,7 +35,7 @@ export const DEFAULT_CUSTOM_BOX_COST_SETTINGS: CustomBoxCostSettings = {
   shippingCod3: 210,
   shippingCod6: 240,
   shippingCod12: 300,
-  customerShippingFee: 100,
+  customerShippingFee: BASE_SHIPPING_FEE,
   freeShippingThreshold: FREE_SHIPPING_THRESHOLD,
 };
 
@@ -147,7 +147,7 @@ export function mapCostSettingsRow(row: Record<string, unknown>): CustomBoxCostS
     shippingCod3: Number(row.shipping_cod_3 ?? 210),
     shippingCod6: Number(row.shipping_cod_6 ?? 240),
     shippingCod12: Number(row.shipping_cod_12 ?? 300),
-    customerShippingFee: Number(row.customer_shipping_fee ?? 100),
+    customerShippingFee: Number(row.customer_shipping_fee ?? BASE_SHIPPING_FEE),
     freeShippingThreshold: Number(row.free_shipping_threshold ?? FREE_SHIPPING_THRESHOLD),
   };
 }

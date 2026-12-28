@@ -35,6 +35,15 @@ export default function OrderFinancialBreakdown({
         </div>
       )}
 
+      {summary.basketDiscount > 0 && (
+        <div className="flex items-center justify-between gap-3 text-gray-700">
+          <span>Ekstra sepet indirimi</span>
+          <span className="font-semibold text-green-700">
+            −{fmt(summary.basketDiscount)} ₺
+          </span>
+        </div>
+      )}
+
       {summary.onlinePaymentDiscount > 0 && (
         <div className="flex items-center justify-between gap-3 text-gray-700">
           <span>Online ödeme indirimi</span>

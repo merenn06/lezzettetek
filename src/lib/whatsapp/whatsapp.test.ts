@@ -37,8 +37,8 @@ describe('buildWhatsappCartMessage', () => {
       customBoxes: [],
     });
     assert.match(text, /Enginar Salatası/);
-    assert.match(text, /1.395,00 TL/);
-    assert.match(text, /Kargo: 100,00 TL/);
+    assert.match(text, /1.495,00 TL/);
+    assert.match(text, /Kargo: 200,00 TL/);
     assert.doesNotMatch(text, /Online ödeme indirimi.*−/i);
   });
 
@@ -46,12 +46,12 @@ describe('buildWhatsappCartMessage', () => {
     const text = buildWhatsappCartMessage({
       items: [
         { name: 'Ürün A', quantity: 2, unitPrice: 755 },
-        { name: 'Ürün B', quantity: 1, unitPrice: 990 },
+        { name: 'Ürün B', quantity: 1, unitPrice: 1490 },
       ],
       customBoxes: [],
     });
     assert.match(text, /Kargo: Ücretsiz/);
-    assert.match(text, /2.500,00 TL/);
+    assert.match(text, /3.000,00 TL/);
   });
 
   it('custom box included', () => {

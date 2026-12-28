@@ -1,8 +1,13 @@
 import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
 import { Caveat, Fraunces } from 'next/font/google';
 import { supabase } from '@/lib/supabaseClient';
 import { HARVEST_INFO } from '@/lib/manav/harvest-info';
-import { MARKET_SALES_CHANNEL, normalizeMarketProduct } from '@/lib/manav/market-product';
+import {
+  MARKET_ENABLED,
+  MARKET_SALES_CHANNEL,
+  normalizeMarketProduct,
+} from '@/lib/manav/market-product';
 import { applyRetailSinglePrices } from '@/lib/products/retail-single-price';
 import { RETAIL_SALES_CHANNEL } from '@/lib/products/retail-store';
 import type { Product } from '@/types/product';
@@ -69,6 +74,8 @@ async function fetchBandProducts(): Promise<Product[]> {
 }
 
 export default async function MarketPage() {
+  if (!MARKET_ENABLED) notFound();
+
   const [products, bandProducts] = await Promise.all([fetchMarketProducts(), fetchBandProducts()]);
   const todayNames = products
     .filter((product) => product.is_available_today === true)

@@ -8,7 +8,7 @@ import {
 } from '@/lib/custom-box/catalog-pricing';
 import { calculateCustomBoxPricing, countSelectedJars } from '@/lib/custom-box/pricing';
 import { formatTurkishLira } from '@/lib/format/currency';
-import { calculateOnlinePaymentDiscountAmount } from '@/lib/payment/online-discount-math';
+import { computeOrderTotals } from '@/lib/shipping/order-totals';
 import { useOnlinePaymentDiscountConfig } from '@/components/payment/OnlinePaymentDiscountNotice';
 import type { CustomBoxCatalogProduct, CustomBoxSizeConfig } from '@/types/custom-box';
 import JarSilhouetteIcon from './JarSilhouetteIcon';
@@ -69,8 +69,7 @@ export default function CustomBoxSummary({
   const {
     active: onlineActive,
     percent: onlinePercent,
-    maxAmount: onlineMax,
-    minCartAmount: onlineMin,
+    discountParams: onlineParams,
     marketingLine: onlineMarketingLine,
   } = useOnlinePaymentDiscountConfig();
 
@@ -92,13 +91,12 @@ export default function CustomBoxSummary({
 
   const onlineSavings = useMemo(() => {
     if (!onlineActive || onlinePercent <= 0 || pricing.finalPrice <= 0) return 0;
-    return calculateOnlinePaymentDiscountAmount(
-      pricing.finalPrice,
-      onlinePercent,
-      onlineMax,
-      onlineMin
-    );
-  }, [onlineActive, onlinePercent, onlineMax, onlineMin, pricing.finalPrice]);
+    return computeOrderTotals({
+      productSubtotal: pricing.finalPrice,
+      paymentMethod: 'iyzico',
+      onlinePaymentDiscount: onlineParams,
+    }).onlinePaymentDiscountAmount;
+  }, [onlineActive, onlinePercent, onlineParams, pricing.finalPrice]);
 
   if (!size) {
     return (

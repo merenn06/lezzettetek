@@ -1,6 +1,9 @@
 import type { MarketOriginType, MarketSection, Product } from '@/types/product';
 
 export const MARKET_SALES_CHANNEL = 'manav' as const;
+/** Şu an kapalı; ileride geri açmak için true yapılır. */
+export const MARKET_ENABLED = false;
+
 export const MARKET_PATH = '/ayse-teyzenin-pazari';
 
 export const MARKET_SECTIONS: ReadonlyArray<{ id: MarketSection; label: string }> = [

@@ -13,6 +13,7 @@ type CartOrderSummaryPanelProps = {
   subtotal: number;
   shippingFee: number;
   grandTotal: number;
+  basketDiscount: number;
   onlineGrandTotal: number;
   onlineSavings: number;
   formatPrice: (n: number) => string;
@@ -27,6 +28,7 @@ export default function CartOrderSummaryPanel({
   subtotal,
   shippingFee,
   grandTotal,
+  basketDiscount,
   onlineGrandTotal,
   onlineSavings,
   formatPrice,
@@ -63,6 +65,7 @@ export default function CartOrderSummaryPanel({
           productSubtotal={subtotal}
           shippingFee={shippingFee}
           grandTotal={grandTotal}
+          basketDiscount={basketDiscount}
           onlineGrandTotal={onlineGrandTotal}
           onlineSavings={onlineSavings}
           formatPrice={formatPrice}

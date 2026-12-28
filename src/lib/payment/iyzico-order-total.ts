@@ -1,5 +1,6 @@
 import { computeOrderTotals } from '@/lib/shipping/order-totals';
 import { hasFreeShippingPromoTag } from '@/lib/shipping/free-shipping-promo';
+import { basketDiscountFromNotes } from '@/lib/shipping/basket-discount';
 import type { OnlinePaymentDiscountSettings } from '@/lib/payment/online-discount-math';
 import {
   resolveOnlinePaymentDiscountParams,
@@ -16,7 +17,8 @@ export type IyzicoOrderTotalInput = {
     online_payment_discount_percent?: number | null;
     online_payment_discount_amount?: number | null;
     campaign_code?: string | null;
-    /** Kampanya etiketi sipariş oluşturulurken sunucuda yazılır */
+    shipping_fee?: number | string | null;
+    /** Kampanya ve sepet indirimi etiketleri sipariş oluşturulurken sunucuda yazılır */
     notes?: string | null;
   };
   onlineSettings: OnlinePaymentDiscountSettings;
@@ -49,6 +51,10 @@ export function computeIyzicoCheckoutTotals(input: IyzicoOrderTotalInput) {
       snapAmount != null && Number.isFinite(Number(snapAmount))
         ? Number(snapAmount)
         : null,
+    // Kargo ve sepet indirimi sipariş anındaki değerdir; politika değişikliği bekleyen ödemeyi bozmaz.
+    shippingFeeOverride:
+      input.order.shipping_fee != null ? Number(input.order.shipping_fee) : null,
+    basketDiscountAmountOverride: basketDiscountFromNotes(input.order.notes),
     // Kampanya bitmeden verilen sipariş gece yarısından sonra ödense de tutarı değişmez.
     freeShippingPromo: hasFreeShippingPromoTag(input.order.notes),
   });

@@ -4,7 +4,6 @@ import { useMemo } from 'react';
 import { useCart } from '@/contexts/CartContext';
 import { useCartFreeShippingPromo } from '@/contexts/FreeShippingPromoContext';
 import { buildWhatsappCartMessage } from '@/lib/whatsapp/cart-message';
-import { estimateOnlinePaymentSavings } from '@/lib/shipping/order-totals';
 import { useOnlinePaymentDiscountParams } from '@/components/payment/OnlinePaymentDiscountNotice';
 import { buildCartOrderTotals } from '@/lib/cart/use-cart-order-totals';
 import WhatsAppSupportLink from '@/components/whatsapp/WhatsAppSupportLink';

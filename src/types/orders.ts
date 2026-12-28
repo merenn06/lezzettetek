@@ -21,6 +21,8 @@ export type Order = {
   total_price: number;
   /** Müşteriden tahsil edilen kargo snapshot (0/100). NULL: migration öncesi */
   shipping_fee?: number | null;
+  /** Fiyat etiketleri (kampanya, sepet indirimi) */
+  notes?: string | null;
   campaign_code?: string | null;
   discount_amount?: number | null;
   online_payment_discount_amount?: number | null;

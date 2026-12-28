@@ -6,8 +6,8 @@ import { MIN_RETAIL_JARS } from '@/lib/cart/minimum-jars';
 import {
   FREE_SHIPPING_THRESHOLD,
   freeShippingProgressPercent,
+  freeShippingStatusMessage,
   isFreeShippingEligible,
-  remainingForFreeShipping,
 } from '@/lib/shipping';
 import {
   FREE_SHIPPING_PROMO_CART_LABEL,
@@ -15,7 +15,7 @@ import {
 } from '@/lib/shipping/free-shipping-promo';
 
 type FreeShippingProgressBarProps = {
-  /** İndirim sonrası ürün toplamı; sepette genelde kupon yok */
+  /** İndirimlerden önceki ürün toplamı */
   eligibleProductSubtotal: number;
   /**
    * Kutu oluşturucu: sepetteki tutar (devam eden kutu hariç).
@@ -44,7 +44,6 @@ export default function FreeShippingProgressBar({
   compact = false,
 }: FreeShippingProgressBarProps) {
   const promo = useCartFreeShippingPromo();
-  const remaining = remainingForFreeShipping(eligibleProductSubtotal);
   const thresholdReached = isFreeShippingEligible(eligibleProductSubtotal);
   const missingJars = Math.max(0, promo.missingJars - pendingBoxCapacity);
   const qualified = thresholdReached || (promo.active && missingJars === 0);
@@ -74,11 +73,9 @@ export default function FreeShippingProgressBar({
                 ? promo.applies || pendingBoxCapacity === 0
                   ? FREE_SHIPPING_PROMO_CART_LABEL
                   : 'Bu kutuyla kargonuz ücretsiz olacak!'
-                : cartAlreadyFreeShipping
-                  ? 'Sepetinizde kargo ücretsiz'
-                  : freeShippingWithCurrentBox
-                    ? 'Bu kutuyla kargonuz ücretsiz olacak!'
-                    : 'Tebrikler! Kargonuz ücretsiz.'}
+                : freeShippingWithCurrentBox && !cartAlreadyFreeShipping
+                  ? 'Bu kutuyla kargonuz ücretsiz olacak!'
+                  : freeShippingStatusMessage(eligibleProductSubtotal)}
             </span>
           ) : promo.active ? (
             <span className="font-semibold text-[#35452E]">
@@ -87,7 +84,7 @@ export default function FreeShippingProgressBar({
           ) : (
             <>
               <span className="font-semibold text-[#35452E]">
-                Ücretsiz kargoya sadece {formatPrice(remaining)} TL kaldı!
+                {freeShippingStatusMessage(eligibleProductSubtotal)}
               </span>
               <span className="mt-0.5 block text-[#242424]/75 text-[11px]">
                 {formatPrice(FREE_SHIPPING_THRESHOLD)} TL ve üzeri ücretsiz kargo

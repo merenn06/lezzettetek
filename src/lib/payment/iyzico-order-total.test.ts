@@ -22,13 +22,13 @@ describe('iyzico payable total alignment', () => {
       order: {
         payment_method: 'iyzico',
         online_payment_discount_percent: 3,
-        total_price: 1259.15,
+        total_price: 1359.15,
       },
       onlineSettings: liveOn,
     });
-    assert.equal(stored, 1259.15);
+    assert.equal(stored, 1359.15);
     assert.equal(
-      iyzicoTotalMatchesStoredOrder(1259.15, stored),
+      iyzicoTotalMatchesStoredOrder(1359.15, stored),
       true
     );
   });
@@ -70,7 +70,7 @@ describe('iyzico payable total alignment', () => {
         liveActivated: true,
       },
     });
-    assert.equal(withSnap, 2030.3);
+    assert.equal(withSnap, 2130.3);
     assert.ok(newRateOnly < withSnap);
 
     if (prevPreview !== undefined) {
@@ -106,6 +106,6 @@ describe('iyzico payable total alignment', () => {
       },
       onlineSettings: liveOn,
     });
-    assert.equal(total, 1259.15);
+    assert.equal(total, 1359.15);
   });
 });

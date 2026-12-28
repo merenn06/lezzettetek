@@ -29,7 +29,6 @@ export const RETAIL_SINGLE_PACK_REFERENCE: Record<string, RetailSinglePackRefere
   'urun-sevketibostan': { packSlug: '4-sevketibostan', packQuantity: 3 },
   'urun-tekli-misir': { packSlug: 'urun-4-adet-misir', packQuantity: 4 },
   'urun-tekli-sarimsak-tursusu': { packSlug: 'urun-4-adet-sarimsak-tursusu', packQuantity: 4 },
-  'tekli-enginar-salatasi': { packSlug: 'soslu-enginar', packQuantity: 4 },
   'urun-tekli-jalapeno-tursusu': { packSlug: 'urun-4-adet-jalapeno-biber-tursusu', packQuantity: 4 },
   'urun-tekli-marine-enginar': { packSlug: 'kapyali-marine-enginar', packQuantity: 4 },
   'urun-tekli-korili-marine-enginar': { packSlug: 'korili-marine-enginar', packQuantity: 4 },

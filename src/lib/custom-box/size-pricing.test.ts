@@ -164,19 +164,19 @@ describe('validateCustomBoxBuild', () => {
 });
 
 describe('free shipping threshold in cost model', () => {
-  it('charges customer shipping below 2500', () => {
+  it('charges customer shipping below 3000', () => {
     const r = calculateRemainingAmount({
       productTotal: 1500,
       capacity: 6,
       paymentKind: 'online',
       targetNetTotal: 0,
     });
-    assert.equal(r.customerShipping, 100);
+    assert.equal(r.customerShipping, 200);
   });
 
-  it('waives customer shipping at 2500+', () => {
+  it('waives customer shipping at 3000+', () => {
     const r = calculateRemainingAmount({
-      productTotal: 2500,
+      productTotal: 3000,
       capacity: 6,
       paymentKind: 'online',
       targetNetTotal: 0,

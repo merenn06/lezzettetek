@@ -23,6 +23,7 @@ import {
   restoreProductStockForOrderItems,
 } from '@/lib/orders/product-stock';
 import { isCustomBoxInfrastructureReady } from '@/lib/custom-box/infrastructure';
+import { basketDiscountTag } from '@/lib/shipping/basket-discount';
 import { normalizeCustomerShippingFeeSnapshot } from '@/lib/orders/order-financial-summary';
 import { isOrderShippingFeeColumnReady } from '@/lib/orders/shipping-fee-column';
 import { isOrderUserIdColumnReady } from '@/lib/orders/order-user-id-column';
@@ -469,8 +470,12 @@ export async function createOrderWithItems(
     invoice_tax_office: orderData.invoice_tax_office || null,
   };
 
-  if (freeShippingPromo) {
-    orderInsertRow.notes = FREE_SHIPPING_PROMO_TAG;
+  const pricingTags = [
+    freeShippingPromo ? FREE_SHIPPING_PROMO_TAG : null,
+    basketDiscountTag(totals.basketDiscountAmount),
+  ].filter(Boolean);
+  if (pricingTags.length > 0) {
+    orderInsertRow.notes = pricingTags.join(';');
   }
 
   if (shippingFeeColumnReady) {

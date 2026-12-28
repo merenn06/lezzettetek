@@ -1,13 +1,26 @@
 'use client';
 
 import { formatTurkishLira } from '@/lib/format/currency';
+import { BASKET_DISCOUNT_PERCENT } from '@/lib/shipping/basket-discount';
+
+/** 6.000 TL üzeri sepette kazanılan ekstra indirim */
+export function BasketDiscountNotice({ amount }: { amount: number }) {
+  if (amount <= 0.005) return null;
+  return (
+    <p className="rounded-lg border border-[#1B4332] bg-[#E7F3EA] px-3 py-2 text-sm font-semibold leading-snug text-[#1B4332]">
+      Ekstra %{BASKET_DISCOUNT_PERCENT} indirim kazandınız: {formatTurkishLira(amount)}
+    </p>
+  );
+}
 
 export function MiniCartOnlineAdvantage({
   onlineSavings,
   onlineGrandTotal,
+  basketDiscount = 0,
   formatAmount,
 }: {
   onlineSavings: number;
+  basketDiscount?: number;
   onlineGrandTotal: number;
   formatAmount: (n: number) => string;
 }) {
@@ -19,6 +32,14 @@ export function MiniCartOnlineAdvantage({
         <span className="retail-amount-on-dark">{formatTurkishLira(onlineSavings)}</span> tasarruf
         edin
       </p>
+      {basketDiscount > 0.005 && (
+        <p className="text-[13px] leading-snug text-white/90">
+          Ekstra indirimle birlikte toplam kazanç:{' '}
+          <span className="retail-amount-on-dark">
+            {formatTurkishLira(onlineSavings + basketDiscount)}
+          </span>
+        </p>
+      )}
       <p className="text-[13px] leading-snug text-white/90">
         Kartla ödenecek tutar:{' '}
         <span className="retail-amount-on-dark-total">{formatAmount(onlineGrandTotal)} ₺</span>
@@ -31,6 +52,8 @@ type CartTotalsBreakdownProps = {
   productSubtotal: number;
   shippingFee: number;
   grandTotal: number;
+  /** 6.000 TL üzeri ekstra sepet indirimi */
+  basketDiscount?: number;
   onlineGrandTotal?: number;
   onlineSavings?: number;
   showOnlineHint?: boolean;
@@ -49,6 +72,7 @@ export default function CartTotalsBreakdown({
   productSubtotal,
   shippingFee,
   grandTotal,
+  basketDiscount = 0,
   onlineGrandTotal,
   onlineSavings = 0,
   showOnlineHint = true,
@@ -80,6 +104,12 @@ export default function CartTotalsBreakdown({
           {fmt(productSubtotal)} ₺
         </span>
       </div>
+      {basketDiscount > 0.005 && (
+        <div className="flex items-center justify-between gap-2">
+          <span className="retail-discount">Ekstra sepet indirimi (%{BASKET_DISCOUNT_PERCENT})</span>
+          <span className="retail-discount">- {fmt(basketDiscount)} ₺</span>
+        </div>
+      )}
       <div className="flex items-center justify-between gap-2">
         <span>Kargo</span>
         <span
@@ -108,6 +138,7 @@ export default function CartTotalsBreakdown({
           {fmt(grandTotal)} ₺
         </span>
       </div>
+      <BasketDiscountNotice amount={basketDiscount} />
       {showOnlineHint && onlineSavings > 0.005 && typeof onlineGrandTotal === 'number' && (
         <>
           {cartPage ? (
@@ -119,6 +150,14 @@ export default function CartTotalsBreakdown({
                 Tahmini tasarruf:{' '}
                 <span className="retail-discount text-lg">{formatTurkishLira(onlineSavings)}</span>
               </p>
+              {basketDiscount > 0.005 && (
+                <p className="text-sm text-[#242424]">
+                  Ekstra indirimle birlikte toplam kazanç:{' '}
+                  <span className="retail-discount">
+                    {formatTurkishLira(onlineSavings + basketDiscount)}
+                  </span>
+                </p>
+              )}
               <p className="text-xs text-[#242424]/75">Online kartla tahmini toplam</p>
               <p className="retail-amount-total text-2xl">{fmt(onlineGrandTotal)} ₺</p>
               <p className="text-xs leading-snug text-[#242424]/70">
@@ -129,6 +168,7 @@ export default function CartTotalsBreakdown({
             <MiniCartOnlineAdvantage
               onlineSavings={onlineSavings}
               onlineGrandTotal={onlineGrandTotal}
+              basketDiscount={basketDiscount}
               formatAmount={fmt}
             />
           )}

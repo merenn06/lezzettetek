@@ -7,6 +7,8 @@ import CartCustomBoxCard from '@/components/cart/CartCustomBoxCard';
 import CartWhatsAppSupport from '@/components/whatsapp/CartWhatsAppSupport';
 import { getProductDetailPath } from '@/lib/products/product-detail-path';
 import type { StoredCustomBox } from '@/types/custom-box';
+import { BasketDiscountNotice } from '@/components/cart/CartTotalsBreakdown';
+import { freeShippingStatusMessage } from '@/lib/shipping';
 import WickerBasket from '@/components/manav/WickerBasket';
 import { isMarketProduct } from '@/lib/manav/market-product';
 import type { Product } from '@/types/product';
@@ -25,6 +27,9 @@ export type CheckoutOrderSummaryProps = {
   codFee: number;
   total: number;
   discountAmount: number;
+  basketDiscountAmount: number;
+  basketDiscountPercent: number;
+  totalDiscountAmount: number;
   onlinePaymentDiscountAmount?: number;
   onlinePaymentDiscountPercent?: number;
   couponInput: string;
@@ -56,6 +61,9 @@ export default function CheckoutOrderSummary({
   codFee,
   total,
   discountAmount,
+  basketDiscountAmount,
+  basketDiscountPercent,
+  totalDiscountAmount,
   onlinePaymentDiscountAmount = 0,
   onlinePaymentDiscountPercent = 0,
   couponInput,
@@ -139,8 +147,19 @@ export default function CheckoutOrderSummary({
       >
         <Row label="Ürün toplamı" value={`${formatPrice(subtotal)} ₺`} />
         <Row label="Kargo" value={shipping > 0 ? `${formatPrice(shipping)} ₺` : 'Ücretsiz'} />
+        <p className="text-xs font-semibold text-[#35452E]">
+          {shipping > 0 ? freeShippingStatusMessage(subtotal) : 'Kargonuz ücretsiz!'}
+        </p>
         {discountAmount > 0.005 && (
           <Row label="Kupon indirimi" value={`- ${formatPrice(discountAmount)} ₺`} emphasize />
+        )}
+        {basketDiscountAmount > 0.005 && (
+          <Row
+            label={`Ekstra sepet indirimi (%${basketDiscountPercent})`}
+            value={`- ${formatPrice(basketDiscountAmount)} ₺`}
+            emphasize
+            accentGreen
+          />
         )}
         {onlinePaymentDiscountAmount > 0.005 && (
           <Row
@@ -150,6 +169,10 @@ export default function CheckoutOrderSummary({
             accentGreen
           />
         )}
+        {totalDiscountAmount > 0.005 && (
+          <Row label="Toplam kazancınız" value={`${formatPrice(totalDiscountAmount)} ₺`} accentGreen />
+        )}
+        <BasketDiscountNotice amount={basketDiscountAmount} />
         {isCodPayment && codFee > 0 && (
           <Row label="Kapıda ödeme bedeli" value={`${formatPrice(codFee)} ₺`} />
         )}

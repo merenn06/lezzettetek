@@ -73,6 +73,12 @@ export function buildWhatsappCartMessage(input: BuildWhatsappCartMessageInput): 
     lines.push(`Kupon indirimi: −${formatTry(totals.discountAmount)} TL`);
   }
 
+  if (totals.basketDiscountAmount > 0.005) {
+    lines.push(
+      `Ekstra sepet indirimi (%${totals.basketDiscountPercent}): −${formatTry(totals.basketDiscountAmount)} TL`
+    );
+  }
+
   lines.push(
     `Kargo: ${totals.shippingFee > 0 ? `${formatTry(totals.shippingFee)} TL` : 'Ücretsiz'}`
   );

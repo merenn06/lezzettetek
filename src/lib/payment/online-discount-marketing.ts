@@ -9,7 +9,7 @@ export function formatOnlinePaymentAdvantageLine(
       : percent.toLocaleString('tr-TR', { maximumFractionDigits: 1 });
 
   if (maxAmount === null) {
-    return `Online ödemede %${pct} indirim.`;
+    return `Online Ödemeye Özel %${pct} İndirim!`;
   }
 
   const maxLabel = maxAmount.toLocaleString('tr-TR', {

@@ -25,24 +25,24 @@ function totals(
   });
 }
 
-describe('shipping_fee snapshot (0 / 100)', () => {
-  it('100 TL kargolu yeni sipariş', () => {
+describe('shipping_fee snapshot (0 / 200)', () => {
+  it('200 TL kargolu yeni sipariş', () => {
     const t = totals(325, 'havale');
-    assert.equal(t.shippingFee, 100);
+    assert.equal(t.shippingFee, 200);
     const summary = buildOrderFinancialSummaryFromTotals(t, 325);
-    assert.equal(summary.shippingFee, 100);
+    assert.equal(summary.shippingFee, 200);
     assert.equal(summary.showShippingRow, true);
-    assert.equal(summary.grandTotal, 425);
+    assert.equal(summary.grandTotal, 525);
     normalizeCustomerShippingFeeSnapshot(t.shippingFee);
   });
 
   it('ücretsiz kargolu yeni sipariş', () => {
-    const t = totals(2500, 'iyzico');
+    const t = totals(3000, 'iyzico');
     assert.equal(t.shippingFee, 0);
-    const summary = buildOrderFinancialSummaryFromTotals(t, 2500);
+    const summary = buildOrderFinancialSummaryFromTotals(t, 3000);
     assert.equal(summary.shippingFee, 0);
     assert.equal(formatShippingFeeLabel(0), 'Ücretsiz Kargo');
-    assert.equal(summary.grandTotal, 2500);
+    assert.equal(summary.grandTotal, 3000);
   });
 });
 
@@ -74,17 +74,17 @@ describe('ödeme yöntemleri — aynı müşteri kargosu', () => {
   ];
 
   for (const { m, cod } of methods) {
-    it(`${m}: 100 TL kargo, toplam 1600`, () => {
+    it(`${m}: 200 TL kargo, toplam 1700`, () => {
       const t = totals(subtotal, m, cod);
-      assert.equal(t.shippingFee, 100);
-      assert.equal(t.total, 1600);
+      assert.equal(t.shippingFee, 200);
+      assert.equal(t.total, 1700);
     });
   }
 
   it('kapıda nakit vs kart aynı toplam (tahsilat tipi kargoyu değiştirmez)', () => {
     const card = totals(995, 'kapida', true);
-    assert.equal(card.total, 1095);
-    assert.equal(card.shippingFee, 100);
+    assert.equal(card.total, 1195);
+    assert.equal(card.shippingFee, 200);
   });
 });
 
@@ -102,7 +102,7 @@ describe('e-posta / admin özeti tutarlılığı', () => {
     const t = totals(325, 'havale');
     const summary = buildOrderFinancialSummaryFromTotals(t, 325);
     const lines = buildOrderFinancialPlainText(summary);
-    assert.match(lines.join('\n'), /Genel toplam: 425\.00 ₺/);
+    assert.match(lines.join('\n'), /Genel toplam: 525\.00 ₺/);
     assert.match(lines.join('\n'), /Kargo:/);
   });
 

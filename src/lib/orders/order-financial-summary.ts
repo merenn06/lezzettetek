@@ -1,11 +1,14 @@
 import { roundCurrency } from '@/lib/coupons';
 import { BASE_SHIPPING_FEE } from '@/lib/shipping';
+import { basketDiscountFromNotes } from '@/lib/shipping/basket-discount';
 import type { OrderTotals } from '@/lib/shipping/order-totals';
 
 export type OrderFinancialSummary = {
   /** Ürün + kutu satır toplamları */
   productSubtotal: number;
   couponDiscount: number;
+  /** 6.000 TL üzeri ekstra sepet indirimi */
+  basketDiscount: number;
   onlinePaymentDiscount: number;
   /** NULL: geçmiş sipariş — kargo satırı gösterilmez */
   shippingFee: number | null;
@@ -27,6 +30,7 @@ export function buildOrderFinancialSummaryFromTotals(
   return {
     productSubtotal: roundCurrency(linesProductSubtotal),
     couponDiscount: totals.discountAmount,
+    basketDiscount: totals.basketDiscountAmount,
     onlinePaymentDiscount: totals.onlinePaymentDiscountAmount,
     shippingFee,
     grandTotal: totals.total,
@@ -34,6 +38,7 @@ export function buildOrderFinancialSummaryFromTotals(
   };
 }
 
+/** Yalnızca yeni sipariş kaydı için; geçmiş siparişler eski ücretle (ör. 100 TL) okunabilir. */
 export function normalizeCustomerShippingFeeSnapshot(fee: number): 0 | typeof BASE_SHIPPING_FEE {
   const n = roundCurrency(Math.max(0, fee));
   if (n === 0) return 0;
@@ -57,6 +62,7 @@ export function buildOrderFinancialSummaryFromStoredOrder(
     discount_amount?: number | string | null;
     online_payment_discount_amount?: number | string | null;
     shipping_fee?: number | string | null;
+    notes?: string | null;
   },
   linesProductSubtotal: number
 ): OrderFinancialSummary {
@@ -69,12 +75,13 @@ export function buildOrderFinancialSummaryFromStoredOrder(
 
   let shippingFee: number | null = null;
   if (hasShipping) {
-    shippingFee = normalizeCustomerShippingFeeSnapshot(Number(rawShipping));
+    shippingFee = Math.max(0, toMoney(rawShipping));
   }
 
   return {
     productSubtotal: roundCurrency(linesProductSubtotal),
     couponDiscount: toMoney(order.discount_amount),
+    basketDiscount: basketDiscountFromNotes(order.notes),
     onlinePaymentDiscount: toMoney(order.online_payment_discount_amount),
     shippingFee,
     grandTotal: toMoney(order.total_price),
@@ -93,7 +100,7 @@ export function formatShippingFeeLabel(shippingFee: number | null): string {
 
 /** Kupon yokken kargo yalnızca bir kez genel toplama eklenir */
 export function assertRetailShippingNotDoubleCharged(totals: OrderTotals): void {
-  if (totals.discountAmount > 0 || totals.onlinePaymentDiscountAmount > 0) {
+  if (totals.totalDiscountAmount > 0) {
     return;
   }
   const expected = roundCurrency(
@@ -112,6 +119,9 @@ export function buildOrderFinancialPlainText(summary: OrderFinancialSummary): st
   ];
   if (summary.couponDiscount > 0) {
     lines.push(`Kupon indirimi: −${summary.couponDiscount.toFixed(2)} ₺`);
+  }
+  if (summary.basketDiscount > 0) {
+    lines.push(`Ekstra sepet indirimi: −${summary.basketDiscount.toFixed(2)} ₺`);
   }
   if (summary.onlinePaymentDiscount > 0) {
     lines.push(`Online ödeme indirimi: −${summary.onlinePaymentDiscount.toFixed(2)} ₺`);
@@ -141,6 +151,9 @@ export function buildOrderFinancialHtmlRows(summary: OrderFinancialSummary): str
   ];
   if (summary.couponDiscount > 0) {
     parts.push(row('Kupon indirimi:', `−${summary.couponDiscount.toFixed(2)} ₺`));
+  }
+  if (summary.basketDiscount > 0) {
+    parts.push(row('Ekstra sepet indirimi:', `−${summary.basketDiscount.toFixed(2)} ₺`));
   }
   if (summary.onlinePaymentDiscount > 0) {
     parts.push(

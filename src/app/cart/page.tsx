@@ -166,6 +166,7 @@ export default function CartPage() {
                     subtotal={subtotal}
                     shippingFee={baseline.shippingFee}
                     grandTotal={baseline.total}
+                    basketDiscount={baseline.basketDiscountAmount}
                     onlineGrandTotal={online.total}
                     onlineSavings={onlineSavings}
                     formatPrice={formatPrice}
@@ -185,6 +186,7 @@ export default function CartPage() {
                   subtotal={subtotal}
                   shippingFee={baseline.shippingFee}
                   grandTotal={baseline.total}
+                  basketDiscount={baseline.basketDiscountAmount}
                   onlineGrandTotal={online.total}
                   onlineSavings={onlineSavings}
                   formatPrice={formatPrice}

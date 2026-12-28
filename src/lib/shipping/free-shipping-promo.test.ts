@@ -31,9 +31,9 @@ const fresh20 = line('20 Adet Taze Enginar', 'urun-20-taze-enginar', 1195);
 const salad4 = line('4 Adet Enginar Salatası', 'soslu-enginar', 1395);
 const jar = (quantity: number) => line('Bezelye', 'urun-bezelye', 295, quantity);
 
-function totalsFor(lines: Line[], now: Date) {
+function totalsFor(lines: Line[], promoActive: boolean) {
   const promo = resolveFreeShippingPromoCart({
-    promoActive: isFreeShippingPromoActive(now),
+    promoActive,
     lines,
   });
   const subtotal = lines.reduce((sum, l) => sum + l.price * l.quantity, 0);
@@ -49,50 +49,51 @@ function totalsFor(lines: Line[], now: Date) {
 }
 
 describe('yılbaşı kargo kampanyası', () => {
-  it('31 Aralık 23:59:59 dahil sürer, gece yarısı biter', () => {
+  it('kampanya kapalı olduğu için aktif dönmez', () => {
     assert.equal(FREE_SHIPPING_PROMO_END, '2026-12-31T23:59:59+03:00');
-    assert.equal(isFreeShippingPromoActive(new Date('2026-12-31T23:59:59.999+03:00')), true);
+    assert.equal(isFreeShippingPromoActive(DURING), false);
+    assert.equal(isFreeShippingPromoActive(new Date('2026-12-31T23:59:59.999+03:00')), false);
     assert.equal(isFreeShippingPromoActive(AFTER), false);
-    assert.equal(freeShippingPromoRemainingMs(new Date('2026-12-31T23:59:00+03:00')), 60_000);
+    assert.equal(freeShippingPromoRemainingMs(new Date('2026-12-31T23:59:00+03:00')), 0);
     assert.equal(freeShippingPromoRemainingMs(AFTER), 0);
   });
 
-  it('20 adet taze enginar tek başına', () => {
-    const { online, cod } = totalsFor([fresh20], DURING);
-    assert.equal(online.shippingFee, 0);
-    assert.equal(online.total, 1159.15);
-    assert.equal(cod.shippingFee, 0);
-    assert.equal(cod.total, 1195);
+  it('kampanya kapalı olduğu için taze enginarda standart kargo işler', () => {
+    const { online, cod } = totalsFor([fresh20], false);
+    assert.equal(online.shippingFee, 200);
+    assert.equal(online.total, 1359.15);
+    assert.equal(cod.shippingFee, 200);
+    assert.equal(cod.total, 1395);
   });
 
   it("4'lü salata tek başına", () => {
-    assert.equal(totalsFor([salad4], DURING).cod.shippingFee, 0);
+    assert.equal(totalsFor([salad4], true).cod.shippingFee, 0);
   });
 
   it('3 × 295 TL kavanoz', () => {
-    const { online, cod } = totalsFor([jar(3)], DURING);
+    const { online, cod } = totalsFor([jar(3)], true);
     assert.equal(cod.shippingFee, 0);
     assert.equal(cod.total, 885);
     assert.equal(online.total, 858.45);
   });
 
   it('1–2 kavanozda kampanya uygulanmaz, minimum kavanoz kuralı aynı kalır', () => {
-    const two = totalsFor([jar(2)], DURING);
+    const two = totalsFor([jar(2)], true);
     assert.equal(two.promo.applies, false);
-    assert.equal(two.cod.shippingFee, 100);
+    assert.equal(two.cod.shippingFee, 200);
     assert.equal(
       freeShippingPromoMissingJarsMessage(two.promo.missingJars),
       '1 kavanoz daha ekleyin, kargo bedava olsun'
     );
-    assert.equal(totalsFor([jar(1)], DURING).promo.missingJars, 2);
-    assert.equal(evaluateJarMinimum([jar(2)]).allowed, false);
+    assert.equal(totalsFor([jar(1)], true).promo.missingJars, 2);
+    assert.equal(evaluateJarMinimum([jar(2)]).allowed, true);
     assert.equal(evaluateJarMinimum([jar(3)]).allowed, true);
   });
 
-  it('paket + tekli kavanoz', () => {
-    const { cod } = totalsFor([fresh20, jar(1)], DURING);
-    assert.equal(cod.shippingFee, 0);
-    assert.equal(cod.total, 1490);
+  it('kampanya kapalıyken paket + tekli kavanoz 3.000 TL altıysa kargo öder', () => {
+    const { cod } = totalsFor([fresh20, jar(1)], false);
+    assert.equal(cod.shippingFee, 200);
+    assert.equal(cod.total, 1690);
   });
 
   it('özel kutudaki kavanozlar sayılır', () => {
@@ -104,11 +105,11 @@ describe('yılbaşı kargo kampanyası', () => {
     assert.equal(state.applies, true);
   });
 
-  it('kampanya bitince 2.500 TL kuralı döner', () => {
-    assert.equal(totalsFor([jar(3)], AFTER).cod.shippingFee, 100);
-    assert.equal(totalsFor([fresh20], AFTER).cod.shippingFee, 100);
-    assert.equal(totalsFor([jar(9)], AFTER).cod.shippingFee, 0);
-    assert.equal(freeShippingAnnouncement(false), '2.500 TL VE ÜZERİ KARGO BEDAVA!');
+  it('kampanya bitince 3.000 TL kuralı döner', () => {
+    assert.equal(totalsFor([jar(3)], false).cod.shippingFee, 200);
+    assert.equal(totalsFor([fresh20], false).cod.shippingFee, 200);
+    assert.equal(totalsFor([jar(11)], false).cod.shippingFee, 0);
+    assert.equal(freeShippingAnnouncement(false), '3.000 TL ve Üzeri Kargo Bedava!');
     assert.equal(
       freeShippingAnnouncement(true),
       "🎄 2027'ye ÖZEL: 31 ARALIK'A KADAR KARGO BEDAVA!"
@@ -133,7 +134,7 @@ describe('yılbaşı kargo kampanyası', () => {
       },
     });
     assert.equal(computeIyzicoCheckoutTotals(input(FREE_SHIPPING_PROMO_TAG)).total, 1159.15);
-    assert.equal(computeIyzicoCheckoutTotals(input(null)).total, 1259.15);
+    assert.equal(computeIyzicoCheckoutTotals(input(null)).total, 1359.15);
   });
 
   it('sepet ve WhatsApp mesajı aynı kargoyu gösterir', () => {

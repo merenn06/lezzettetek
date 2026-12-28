@@ -300,6 +300,7 @@ export default function MiniCart() {
               productSubtotal={totalPrice}
               shippingFee={baseline.shippingFee}
               grandTotal={baseline.total}
+              basketDiscount={baseline.basketDiscountAmount}
               formatPrice={formatPrice}
               dense
               premium
@@ -350,6 +351,7 @@ export default function MiniCart() {
               <MiniCartOnlineAdvantage
                 onlineSavings={onlineSavings}
                 onlineGrandTotal={online.total}
+                basketDiscount={baseline.basketDiscountAmount}
                 formatAmount={formatPrice}
               />
             )}

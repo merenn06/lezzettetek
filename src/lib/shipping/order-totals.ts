@@ -1,5 +1,6 @@
 import { calculateCouponDiscount, roundCurrency } from '@/lib/coupons';
 import { calculateCodFee, calculateShipping } from '@/lib/shipping';
+import { BASKET_DISCOUNT_PERCENT, calculateBasketDiscount } from '@/lib/shipping/basket-discount';
 import {
   calculateOnlinePaymentDiscountAmount,
   DEFAULT_ONLINE_PAYMENT_DISCOUNT,
@@ -22,44 +23,34 @@ export type ComputeOrderTotalsInput = {
   onlinePaymentDiscountAmountOverride?: number | null;
   /** Kampanya bu sepette geçerliyse kargo 0 (bkz. resolveFreeShippingPromoCart) */
   freeShippingPromo?: boolean;
+  /** Kayıtlı sipariş: sipariş anındaki kargo ücreti (kural değişse de aynı kalır) */
+  shippingFeeOverride?: number | null;
+  /** Kayıtlı sipariş: sipariş anındaki ekstra sepet indirimi */
+  basketDiscountAmountOverride?: number | null;
 };
 
 export type OrderTotals = {
   productSubtotal: number;
-  /** Kupon sonrası ürün toplamı — ücretsiz kargo eşiği (online indirim öncesi) */
+  /** Ücretsiz kargo eşiğinin baktığı tutar: indirimlerden önceki ürün toplamı */
   shippingEligibleSubtotal: number;
   shippingFee: number;
-  /** Kupon indirimi (ürün+kargo kupon modeli — geri uyumluluk) */
+  /** Kupon indirimi (yalnızca ürün toplamına) */
   discountAmount: number;
   discountPercent: number;
   normalizedCoupon: string | null;
+  /** 6.000 TL üzeri ekstra sepet indirimi */
+  basketDiscountAmount: number;
+  basketDiscountPercent: number;
   onlinePaymentDiscountAmount: number;
   onlinePaymentDiscountPercent: number;
+  /** Kupon + sepet + online indirimi */
+  totalDiscountAmount: number;
+  /** Tüm indirimler düşülmüş ürün toplamı (kargo hariç) */
+  productAfterDiscounts: number;
   codFee: number;
   total: number;
 };
 
-function computeLegacyCouponTotal(
-  safeSubtotal: number,
-  shippingFee: number,
-  couponCode: string | null | undefined,
-  codFee: number
-): { discountAmount: number; discountPercent: number; total: number; normalizedCoupon: string | null } {
-  const grossBeforeOrderDiscount = roundCurrency(safeSubtotal + shippingFee);
-  const orderCoupon = calculateCouponDiscount(grossBeforeOrderDiscount, couponCode);
-  return {
-    discountAmount: orderCoupon.discountAmount,
-    discountPercent: orderCoupon.discountPercent,
-    total: roundCurrency(orderCoupon.totalAfterDiscount + codFee),
-    normalizedCoupon: orderCoupon.normalizedCoupon,
-  };
-}
-
-/**
- * Sepet / ödeme / sipariş oluşturma için tek kaynak toplam hesabı.
- * Ücretsiz kargo: kupon sonrası ürün toplamına göre (online % indirim öncesi).
- * Online ödeme indirimi: yalnızca iyzico; yalnızca ürün toplamına (kargo hariç).
- */
 function resolveOnlineDiscountInput(
   input: ComputeOrderTotalsInput
 ): OnlinePaymentDiscountParams | null {
@@ -77,95 +68,61 @@ function resolveOnlineDiscountInput(
   return null;
 }
 
-export function computeOrderTotals(input: ComputeOrderTotalsInput): OrderTotals {
-  const {
-    productSubtotal,
-    couponCode,
-    isCod = false,
-    paymentMethod = null,
-    onlinePaymentDiscountAmountOverride = null,
-  } = input;
+function snapshotAmount(value: number | null | undefined): number | null {
+  if (value == null || !Number.isFinite(Number(value))) return null;
+  return roundCurrency(Math.max(0, Number(value)));
+}
 
-  const safeSubtotal = Math.max(0, roundCurrency(productSubtotal));
-  const productCoupon = calculateCouponDiscount(safeSubtotal, couponCode);
-  const shippingEligibleSubtotal = productCoupon.totalAfterDiscount;
-  const shippingFee = input.freeShippingPromo ? 0 : calculateShipping(shippingEligibleSubtotal);
+/**
+ * Sepet / ödeme / sipariş oluşturma için tek kaynak toplam hesabı.
+ * İndirimler toplamsaldır: her biri aynı brüt ürün toplamından hesaplanır, kargoya uygulanmaz.
+ * Ücretsiz kargo eşiği indirimlerden önceki ürün toplamına bakar.
+ */
+export function computeOrderTotals(input: ComputeOrderTotalsInput): OrderTotals {
+  const { productSubtotal, couponCode, isCod = false, paymentMethod = null } = input;
+
+  const subtotal = Math.max(0, roundCurrency(productSubtotal));
+  const coupon = calculateCouponDiscount(subtotal, couponCode);
+
+  const shippingFee =
+    snapshotAmount(input.shippingFeeOverride) ??
+    (input.freeShippingPromo ? 0 : calculateShipping(subtotal));
   const codFee = calculateCodFee(isCod);
+
+  const basketDiscountAmount =
+    snapshotAmount(input.basketDiscountAmountOverride) ?? calculateBasketDiscount(subtotal);
 
   const onlineParams = resolveOnlineDiscountInput(input);
   const applyOnline = paymentMethod === 'iyzico' && onlineParams != null;
-
-  let onlinePaymentDiscountAmount = 0;
-  if (applyOnline && onlineParams) {
-    if (
-      onlinePaymentDiscountAmountOverride != null &&
-      Number.isFinite(Number(onlinePaymentDiscountAmountOverride))
-    ) {
-      onlinePaymentDiscountAmount = roundCurrency(
-        Math.max(0, Number(onlinePaymentDiscountAmountOverride))
-      );
-    } else {
-      onlinePaymentDiscountAmount = calculateOnlinePaymentDiscountAmount(
-        shippingEligibleSubtotal,
+  const onlinePaymentDiscountAmount = applyOnline
+    ? (snapshotAmount(input.onlinePaymentDiscountAmountOverride) ??
+      calculateOnlinePaymentDiscountAmount(
+        subtotal,
         onlineParams.percent,
         onlineParams.maxAmount,
         onlineParams.minCartAmount
-      );
-    }
-  }
+      ))
+    : 0;
 
-  const productAfterOnline = roundCurrency(
-    shippingEligibleSubtotal - onlinePaymentDiscountAmount
+  const totalDiscountAmount = roundCurrency(
+    coupon.discountAmount + basketDiscountAmount + onlinePaymentDiscountAmount
   );
-
-  let discountAmount: number;
-  let discountPercent: number;
-  let normalizedCoupon: string | null;
-  let total: number;
-
-  if (applyOnline) {
-    const legacy = computeLegacyCouponTotal(safeSubtotal, shippingFee, couponCode, codFee);
-    discountAmount = legacy.discountAmount;
-    discountPercent = legacy.discountPercent;
-    normalizedCoupon = legacy.normalizedCoupon;
-    total = roundCurrency(productAfterOnline + shippingFee + codFee);
-  } else {
-    const legacy = computeLegacyCouponTotal(safeSubtotal, shippingFee, couponCode, codFee);
-    discountAmount = legacy.discountAmount;
-    discountPercent = legacy.discountPercent;
-    normalizedCoupon = legacy.normalizedCoupon;
-    total = legacy.total;
-  }
+  const productAfterDiscounts = roundCurrency(Math.max(0, subtotal - totalDiscountAmount));
 
   return {
-    productSubtotal: safeSubtotal,
-    shippingEligibleSubtotal,
+    productSubtotal: subtotal,
+    shippingEligibleSubtotal: subtotal,
     shippingFee,
-    discountAmount,
-    discountPercent,
-    normalizedCoupon,
+    discountAmount: coupon.discountAmount,
+    discountPercent: coupon.discountPercent,
+    normalizedCoupon: coupon.normalizedCoupon,
+    basketDiscountAmount,
+    basketDiscountPercent: basketDiscountAmount > 0 ? BASKET_DISCOUNT_PERCENT : 0,
     onlinePaymentDiscountAmount,
-    onlinePaymentDiscountPercent: applyOnline && onlineParams ? onlineParams.percent : 0,
+    onlinePaymentDiscountPercent: applyOnline ? onlineParams.percent : 0,
+    totalDiscountAmount,
+    productAfterDiscounts,
     codFee,
-    total,
+    total: roundCurrency(productAfterDiscounts + shippingFee + codFee),
   };
-}
-
-/** Sepette gösterilecek potansiyel online indirim (henüz ödeme seçilmeden). */
-export function estimateOnlinePaymentSavings(
-  productSubtotal: number,
-  discount: OnlinePaymentDiscountParams | null,
-  couponCode?: string | null
-): number {
-  if (!discount || discount.percent <= 0) return 0;
-  const productCoupon = calculateCouponDiscount(
-    Math.max(0, roundCurrency(productSubtotal)),
-    couponCode
-  );
-  return calculateOnlinePaymentDiscountAmount(
-    productCoupon.totalAfterDiscount,
-    discount.percent,
-    discount.maxAmount,
-    discount.minCartAmount
-  );
 }

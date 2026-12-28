@@ -10,7 +10,7 @@ import ProductReviews from '@/components/ProductReviews';
 import { useMetaViewContent } from '@/hooks/useMetaViewContent';
 import { getProductPromoBadge } from '@/lib/products/product-promo-badge';
 import { getRetailUnitPrice } from '@/lib/products/retail-unit-price';
-import { isSingleJarProduct, SINGLE_JAR_HINT } from '@/lib/cart/minimum-jars';
+import { isSingleJarProduct } from '@/lib/cart/minimum-jars';
 import { useFreeShippingPromoActive } from '@/contexts/FreeShippingPromoContext';
 import { FREE_SHIPPING_PROMO_SINGLE_JAR_HINT } from '@/lib/shipping/free-shipping-promo';
 import FreeShippingPromoBadge from '@/components/urunlerimiz/FreeShippingPromoBadge';
@@ -186,9 +186,9 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
                   </p>
                 )}
                 <FreeShippingPromoBadge product={product} className="mt-2" />
-                {isSingleJarProduct(product) && (
+                {promoActive && isSingleJarProduct(product) && (
                   <p className="mt-2 text-sm font-medium leading-snug text-[#35452E] md:text-base">
-                    {promoActive ? FREE_SHIPPING_PROMO_SINGLE_JAR_HINT : SINGLE_JAR_HINT}
+                    {FREE_SHIPPING_PROMO_SINGLE_JAR_HINT}
                   </p>
                 )}
               </div>
@@ -230,14 +230,12 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
                 </div>
 
                 <div className="flex min-w-0 flex-1 flex-col gap-3">
-                {!isSingleJarProduct(product) && (
-                  <BuyNowButton
+                <BuyNowButton
                     size="detail"
                     disabled={!inStock}
                     pending={pendingProductId === product.id}
                     onClick={() => buyNow(product, quantity)}
                   />
-                )}
                 <button
                   type="button"
                   onClick={handleAddToCart}

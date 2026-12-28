@@ -4,7 +4,6 @@ import { useMemo } from 'react';
 import type { OnlinePaymentDiscountParams } from '@/lib/payment/online-discount-math';
 import {
   computeOrderTotals,
-  estimateOnlinePaymentSavings,
   type OrderTotals,
 } from '@/lib/shipping/order-totals';
 
@@ -36,15 +35,10 @@ export function buildCartOrderTotals(
     onlinePaymentDiscount: onlineDiscount,
     freeShippingPromo,
   });
-  const onlineSavings = estimateOnlinePaymentSavings(
-    productSubtotal,
-    onlineDiscount,
-    couponCode
-  );
   return {
     baseline,
     online,
-    onlineSavings,
+    onlineSavings: online.onlinePaymentDiscountAmount,
     productSubtotal,
   };
 }

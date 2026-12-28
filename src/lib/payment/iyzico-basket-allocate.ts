@@ -41,7 +41,7 @@ export type IyzicoProductLineAllocationInput = {
 };
 
 /**
- * Kupon (ürün) + online ödeme indirimini kargo hariç satırlara oransal dağıtır.
+ * Kupon, sepet ve online ödeme indirimini kargo hariç satırlara oransal dağıtır.
  * Toplam = productAfterOnline (kuruş hassasiyeti).
  */
 export function allocateIyzicoProductLinePrices(

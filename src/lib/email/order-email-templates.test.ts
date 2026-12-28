@@ -17,6 +17,7 @@ const baseCtx: OrderEmailContext = {
   financialSummary: {
     productSubtotal: 1990,
     couponDiscount: 0,
+    basketDiscount: 0,
     onlinePaymentDiscount: 59.7,
     shippingFee: 0,
     grandTotal: 1930.3,

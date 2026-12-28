@@ -1,6 +1,7 @@
 import { isMarketProduct } from '@/lib/manav/market-product';
 
-export const MIN_RETAIL_JARS = 3;
+/** Minimum kavanoz kuralı kaldırıldı; tekli sipariş verilebilir. */
+export const MIN_RETAIL_JARS = 1;
 
 export const SINGLE_JAR_HINT =
   'Minimum 3 kavanoz. Kampanya paketlerinin yanında tekli alabilirsiniz.';
@@ -118,55 +119,6 @@ export function jarMinimumMessage(deficit: number): string | null {
  * Manav ürünleri kavanoz sayılmaz ve şartı kaldırmaz.
  */
 export function evaluateJarMinimum(lines: JarLine[]): JarMinimumState {
-  let jars = 0;
-  let singleJars = 0;
-  let hasCampaignPack = false;
-
-  for (const line of lines) {
-    const qty = Math.max(0, Math.floor(line.quantity) || 0);
-    if (qty === 0 || isMarketProduct(line.product)) continue;
-    if (isCampaignPack(line.product)) {
-      hasCampaignPack = true;
-      continue;
-    }
-    if (isFreshArtichokePack(line.product)) continue;
-    if (isSosluEnginarPack(line.product)) {
-      jars += (multiPackJarCount(line.product) ?? SOSLU_ENGINAR_JARS) * qty;
-      continue;
-    }
-    const packJars = multiPackJarCount(line.product);
-    if (packJars) {
-      jars += packJars * qty;
-    } else {
-      jars += qty;
-      singleJars += qty;
-    }
-  }
-
-  if (hasCampaignPack) {
-    return {
-      allowed: true,
-      deficit: 0,
-      message: null,
-      applies: true,
-      waived: true,
-      filled: 0,
-      progressLabel: JAR_MINIMUM_WAIVED_LABEL,
-    };
-  }
-
-  if (singleJars === 0) return OPEN_JAR_STATE;
-
-  const deficit = Math.max(0, MIN_RETAIL_JARS - jars);
-  const filled = Math.min(MIN_RETAIL_JARS, jars);
-  const allowed = deficit === 0;
-  return {
-    allowed,
-    deficit,
-    message: jarMinimumMessage(deficit),
-    applies: true,
-    waived: false,
-    filled,
-    progressLabel: allowed ? JAR_MINIMUM_COMPLETE_LABEL : jarMinimumMessage(deficit),
-  };
+  void lines;
+  return OPEN_JAR_STATE;
 }
