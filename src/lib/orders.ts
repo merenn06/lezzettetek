@@ -1,5 +1,7 @@
 import { supabase } from '@/lib/supabaseClient';
 import { evaluateJarMinimum } from '@/lib/cart/minimum-jars';
+import { isManavEnabled } from '@/lib/manav/is-manav-enabled';
+import { isMarketProduct, marketBlockReason } from '@/lib/manav/market-product';
 import {
   RETAIL_SINGLE_PACK_REFERENCE,
   singlePriceFromPack,
@@ -100,7 +102,8 @@ export async function resolveOrderItemsFromDatabase(
 
   const { data: products, error: productsError } = await supabase
     .from('products')
-    .select('id, name, slug, price, stock, is_active, sales_channel')
+    // is_available_today migration'dan önce yok; adıyla seçmek bütün siparişleri bozar.
+    .select('*')
     .in('id', productIds);
 
   if (productsError) {
@@ -147,6 +150,10 @@ export async function resolveOrderItemsFromDatabase(
       throw new Error('Sepetinizde geçersiz veya satışta olmayan ürün bulunuyor.');
     }
 
+    if (isMarketProduct(product) && !isManavEnabled()) {
+      throw new Error('Bu ürün henüz satışta değil');
+    }
+
     if (product.is_active === false) {
       throw new Error(`"${product.name}" şu anda satışta değil.`);
     }
@@ -166,6 +173,11 @@ export async function resolveOrderItemsFromDatabase(
       if (!Number.isFinite(unitPrice) || unitPrice < 0) {
         throw new Error(`"${product.name}" için geçersiz fiyat.`);
       }
+    } else if (isMarketProduct(product)) {
+      if (marketBlockReason(product)) {
+        throw new Error(`"${product.name}" bugün satışta değil. Lütfen sepetinizden çıkarın.`);
+      }
+      unitPrice = Number(product.price);
     } else {
       throw new Error(`"${product.name}" bu kanaldan sipariş edilemez.`);
     }

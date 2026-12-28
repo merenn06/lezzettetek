@@ -3,6 +3,19 @@ import assert from 'node:assert/strict';
 import { evaluateJarMinimum, isSingleJarProduct, JAR_MINIMUM_COMPLETE_LABEL } from './minimum-jars';
 
 describe('minimum jars', () => {
+  it('manav ürününü kavanoz saymaz ve şartı kaldırmaz', () => {
+    const nar = { product: { name: 'Nar', slug: 'nar', sales_channel: 'manav' }, quantity: 3 };
+    const bezelye = { product: { name: 'Tek Lezzet Bezelye', slug: 'urun-bezelye' }, quantity: 1 };
+
+    assert.equal(isSingleJarProduct(nar.product), false);
+    assert.equal(evaluateJarMinimum([nar]).allowed, true);
+    assert.equal(evaluateJarMinimum([nar]).applies, false);
+
+    const mixed = evaluateJarMinimum([nar, bezelye]);
+    assert.equal(mixed.allowed, false);
+    assert.equal(mixed.deficit, 2);
+  });
+
   it('farklı tekli ürünlerin toplamı 3 olunca geçişe izin verir', () => {
     const state = evaluateJarMinimum([
       { product: { name: 'Tek Lezzet Enginar', slug: 'urun-ithal-enginar' }, quantity: 1 },

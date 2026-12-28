@@ -1,4 +1,5 @@
 import { CUSTOM_BOX_PLACEHOLDER_PRODUCT_ID } from '@/lib/custom-box/defaults';
+import { isMarketProduct, MARKET_SALES_CHANNEL } from '@/lib/manav/market-product';
 import type { Ga4PurchaseLineItem } from '@/lib/analytics/ga4-purchase';
 import type { MetaPurchaseItemInput } from '@/lib/meta/purchase';
 import type { ResolvedCustomBoxForOrder } from '@/lib/custom-box/resolve-order';
@@ -17,6 +18,7 @@ export type RetailOrderLineSnapshot = {
   quantity: number;
   unit_price: number;
   line_type?: string | null;
+  sales_channel?: string | null;
 };
 
 export function isRetailPurchaseOrderLine(line: {
@@ -83,9 +85,10 @@ export function buildGa4PurchaseLinesFromSnapshot(input: {
   boxLines: OrderBoxLineSnapshot[];
 }): Ga4PurchaseLineItem[] {
   return buildMetaPurchaseItemsFromSnapshot(input).map((item) => {
-    const retailName = input.retailLines.find(
+    const retailLine = input.retailLines.find(
       (r) => r.product_id === item.product_id
-    )?.product_name;
+    );
+    const retailName = retailLine?.product_name;
     const boxName = input.boxLines.find(
       (b) =>
         (b.source_product_id && b.source_product_id === item.product_id) ||
@@ -97,6 +100,9 @@ export function buildGa4PurchaseLinesFromSnapshot(input: {
         retailName?.trim() || boxName?.trim() || String(item.product_id),
       quantity: item.quantity,
       unitPrice: Number(item.unit_price ?? 0),
+      ...(retailLine && isMarketProduct(retailLine)
+        ? { itemCategory: MARKET_SALES_CHANNEL }
+        : {}),
     };
   });
 }

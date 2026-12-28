@@ -4,6 +4,8 @@ import { createClient } from "@supabase/supabase-js";
 import { requireAdminApi } from "@/lib/auth/require-admin";
 import { getSupabaseServiceRoleClient } from "@/lib/supabase/service-role-client";
 import { filterRetailStoreProducts, RETAIL_SALES_CHANNEL } from "@/lib/products/retail-store";
+import { parseAdminMarketFields } from "@/lib/manav/admin-fields";
+import { isMarketProduct, MARKET_SALES_CHANNEL } from "@/lib/manav/market-product";
 import { applyRetailSinglePrices } from "@/lib/products/retail-single-price";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -54,8 +56,10 @@ export async function GET(request: Request) {
       `
       );
 
-    // Perakende vitrin: 995 kampanya SKU'ları hariç
-    query = query.eq("sales_channel", RETAIL_SALES_CHANNEL);
+    // Perakende vitrin: 995 kampanya ve manav SKU'ları hariç. Admin listesi manavı da görür.
+    query = includeInactive
+      ? query.in("sales_channel", [RETAIL_SALES_CHANNEL, MARKET_SALES_CHANNEL])
+      : query.eq("sales_channel", RETAIL_SALES_CHANNEL);
 
     if (!includeInactive) {
       query = query.eq("is_active", true);
@@ -119,10 +123,26 @@ export async function POST(request: Request) {
       compare_at_price,
       origin,
       category_id,
+      sales_channel,
     } = body;
 
     // Validation
-    if (!name || !slug || typeof price !== "number" || typeof stock !== "number" || !description) {
+    const marketFields = parseAdminMarketFields(body);
+    if (!marketFields.ok) {
+      return NextResponse.json(
+        { success: false, error: marketFields.error },
+        { status: 400 }
+      );
+    }
+    // Manav ürününde açıklama kısa bir nottur, boş bırakılabilir.
+    const isMarket = isMarketProduct({ sales_channel });
+    if (
+      !name ||
+      !slug ||
+      typeof price !== "number" ||
+      typeof stock !== "number" ||
+      (!description && !isMarket)
+    ) {
       return NextResponse.json(
         { success: false, error: "Eksik veya hatalı ürün verisi" },
         { status: 400 }
@@ -151,8 +171,9 @@ export async function POST(request: Request) {
         price,
         compare_at_price: typeof compare_at_price === "number" ? compare_at_price : null,
         stock,
-        description,
-        content: content || null,
+        description: description || null,
+        // products.content kolonu canlıda yok; yalnızca doluysa gönderilir.
+        ...(content ? { content } : {}),
         image_url: image_url || null,
         image_url_2: image_url_2 || null,
         unit_price_text: unit_price_text?.trim() || null,
@@ -161,6 +182,7 @@ export async function POST(request: Request) {
           typeof category_id === "string" && category_id.trim()
             ? category_id.trim()
             : null,
+        ...marketFields.fields,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       })

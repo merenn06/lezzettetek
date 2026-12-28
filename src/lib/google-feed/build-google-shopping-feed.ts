@@ -116,7 +116,10 @@ export function buildGoogleShoppingFeed(
       continue;
     }
 
-    const channel = product.sales_channel === "campaign_995" ? "campaign_995" : "retail";
+    const channel =
+      product.sales_channel === "campaign_995" || product.sales_channel === "manav"
+        ? product.sales_channel
+        : "retail";
     if (!isRetailStoreProduct({ sales_channel: channel, slug })) {
       excluded.push({ slug: slug || String(productId), productId, reason: "not_retail_store" });
       continue;

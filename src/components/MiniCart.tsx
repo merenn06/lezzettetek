@@ -18,6 +18,8 @@ import { useCartOrderTotals } from '@/lib/cart/use-cart-order-totals';
 import CartWhatsAppSupport from '@/components/whatsapp/CartWhatsAppSupport';
 import { clearBuyNowSession } from '@/lib/cart/buy-now-session';
 import { evaluateJarMinimum } from '@/lib/cart/minimum-jars';
+import WickerBasket from '@/components/manav/WickerBasket';
+import { isMarketProduct } from '@/lib/manav/market-product';
 import JarMinimumProgress from '@/components/cart/JarMinimumProgress';
 
 const FOCUSABLE =
@@ -226,6 +228,10 @@ export default function MiniCart() {
                             sizes="80px"
                             className="object-contain p-1.5"
                           />
+                        ) : isMarketProduct(item.product) ? (
+                          <span className="flex h-full items-center justify-center p-1.5">
+                            <WickerBasket slug={item.product.slug} color={item.product.swatch_color} />
+                          </span>
                         ) : (
                           <span className="flex h-full items-center justify-center text-xs text-[#242424]/35">
                             —

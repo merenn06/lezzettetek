@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { requireAdminApi } from "@/lib/auth/require-admin";
+import { parseAdminMarketFields } from "@/lib/manav/admin-fields";
+import { isMarketProduct, MARKET_SALES_CHANNEL } from "@/lib/manav/market-product";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -93,10 +95,26 @@ export async function PUT(
       compare_at_price,
       origin,
       category_id,
+      sales_channel,
     } = body;
 
     // Validation
-    if (!name || !slug || typeof price !== "number" || typeof stock !== "number" || !description) {
+    const marketFields = parseAdminMarketFields(body);
+    if (!marketFields.ok) {
+      return NextResponse.json(
+        { success: false, error: marketFields.error },
+        { status: 400 }
+      );
+    }
+    // Manav ürününde açıklama kısa bir nottur, boş bırakılabilir.
+    const isMarket = isMarketProduct({ sales_channel });
+    if (
+      !name ||
+      !slug ||
+      typeof price !== "number" ||
+      typeof stock !== "number" ||
+      (!description && !isMarket)
+    ) {
       return NextResponse.json(
         { success: false, error: "Eksik veya hatalı ürün verisi" },
         { status: 400 }
@@ -124,12 +142,14 @@ export async function PUT(
       price,
       compare_at_price: typeof compare_at_price === "number" ? compare_at_price : null,
       stock,
-      description,
-      content: content || null,
+      description: description || null,
+      // products.content kolonu canlıda yok; yalnızca doluysa gönderilir.
+      ...(content ? { content } : {}),
       image_url: image_url || null,
       image_url_2: image_url_2 || null,
       unit_price_text: unit_price_text?.trim() || null,
       origin: origin?.trim() || null,
+      ...marketFields.fields,
       updated_at: new Date().toISOString(),
     };
 
@@ -175,6 +195,67 @@ export async function PUT(
     );
   } catch (err: any) {
     console.error("API /admin/products/[id] PUT hata:", err);
+    return NextResponse.json(
+      { success: false, error: err.message ?? "Bilinmeyen hata" },
+      { status: 500 }
+    );
+  }
+}
+
+/** Manav ürünü için tek tıkla "Bugün var / yok". */
+export async function PATCH(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const forbidden = await requireAdminApi();
+    if (forbidden) return forbidden;
+
+    if (!supabase) {
+      return NextResponse.json(
+        { success: false, error: "Supabase client başlatılamadı. Env değişkenlerini kontrol et." },
+        { status: 500 }
+      );
+    }
+
+    const { id } = await context.params;
+    const body = await request.json();
+    if (typeof body?.is_available_today !== "boolean") {
+      return NextResponse.json(
+        { success: false, error: "is_available_today true veya false olmalı" },
+        { status: 400 }
+      );
+    }
+
+    const { data, error } = await supabase
+      .from("products")
+      .update({
+        is_available_today: body.is_available_today,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", id)
+      .eq("sales_channel", MARKET_SALES_CHANNEL)
+      .select("id, is_available_today")
+      .maybeSingle();
+
+    if (error) {
+      console.error("Supabase availability update error:", error);
+      return NextResponse.json(
+        { success: false, error: error.message },
+        { status: 500 }
+      );
+    }
+
+    if (!data) {
+      return NextResponse.json(
+        { success: false, error: "Manav ürünü bulunamadı" },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json({ success: true, product: data }, { status: 200 });
+  } catch (err: any) {
+    console.error("API /admin/products/[id] PATCH hata:", err);
     return NextResponse.json(
       { success: false, error: err.message ?? "Bilinmeyen hata" },
       { status: 500 }

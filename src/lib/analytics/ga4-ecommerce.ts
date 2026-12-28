@@ -6,6 +6,7 @@ export type Ga4ItemParam = {
   item_name: string;
   price: number;
   quantity: number;
+  item_category?: string;
 };
 
 export function sendGa4ViewItem(
@@ -38,6 +39,7 @@ export function sendGa4AddToCart(
     itemName: string;
     price: number;
     quantity: number;
+    itemCategory?: string;
     currency?: 'TRY';
   }
 ): void {
@@ -51,6 +53,7 @@ export function sendGa4AddToCart(
         item_name: params.itemName,
         price: params.price,
         quantity: params.quantity,
+        ...(params.itemCategory ? { item_category: params.itemCategory } : {}),
       },
     ],
   });

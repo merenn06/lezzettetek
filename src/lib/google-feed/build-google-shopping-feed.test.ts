@@ -4,6 +4,25 @@ import { CUSTOM_BOX_PLACEHOLDER_PRODUCT_ID } from '@/lib/custom-box/defaults';
 import { buildGoogleShoppingFeed } from './build-google-shopping-feed';
 
 describe('google shopping feed', () => {
+  it('manav ürünlerini dışarıda bırakır', () => {
+    const result = buildGoogleShoppingFeed(
+      [
+        {
+          id: 'manav-1',
+          slug: 'nar',
+          name: 'Nar',
+          price: 185,
+          image_url: '/nar.webp',
+          stock: 10,
+          is_active: true,
+          sales_channel: 'manav',
+        },
+      ],
+      'https://www.teklezzet.com'
+    );
+    assert.equal(result.excluded[0]?.reason, 'not_retail_store');
+  });
+
   it('excludes custom box placeholder product', () => {
     const result = buildGoogleShoppingFeed(
       [

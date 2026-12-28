@@ -21,6 +21,8 @@ import {
   mergeCartItemsWithFreshAddons,
 } from '@/lib/custom-box/fresh-addon-cart';
 import { sendGa4AddToCart, tryGa4 } from '@/lib/analytics/ga4-ecommerce';
+import { isManavEnabled } from '@/lib/manav/is-manav-enabled';
+import { isMarketProduct, marketBlockReason } from '@/lib/manav/market-product';
 import { trackRetailAddToCart } from '@/lib/analytics/track-retail-add-to-cart';
 import {
   metaContentIdsFromCustomBoxLines,
@@ -82,7 +84,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const loaded = loadCartFromStorage();
-    setItems(loaded.items);
+    // Pazar kapalıyken önceden eklenmiş manav ürünleri sepetten düşer.
+    setItems(
+      isManavEnabled()
+        ? loaded.items
+        : loaded.items.filter((item) => !isMarketProduct(item.product))
+    );
     setCustomBoxes(loaded.customBoxes);
     setIsCartHydrated(true);
   }, []);
@@ -125,6 +132,39 @@ export function CartProvider({ children }: { children: ReactNode }) {
     };
   }, [isCartHydrated]);
 
+  // Manav ürünleri /api/products içinde yok; fiyat ve "bugün var" bilgisi ayrı uçtan gelir.
+  useEffect(() => {
+    if (!isCartHydrated || !items.some((item) => isMarketProduct(item.product))) return;
+    let cancelled = false;
+
+    void (async () => {
+      try {
+        const response = await fetch('/api/manav', { cache: 'no-store' });
+        if (!response.ok) return;
+        const body = await response.json();
+        if (cancelled || !Array.isArray(body?.products)) return;
+        const freshById = new Map<string, Partial<Product>>(
+          body.products.map((product: Product) => [product.id, product])
+        );
+        setItems((current) =>
+          current.map((item) => {
+            if (!isMarketProduct(item.product)) return item;
+            const fresh = freshById.get(item.product.id) ?? { is_active: false };
+            return { ...item, product: { ...item.product, ...fresh } };
+          })
+        );
+      } catch {
+        // Sipariş oluşturulurken fiyat ve uygunluk sunucuda yeniden doğrulanır.
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+    // Yalnızca kayıtlı sepet yüklendiğinde bir kez çalışır.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isCartHydrated]);
+
   useEffect(() => {
     if (!isCartHydrated) return;
     saveCartToStorage({ items, customBoxes });
@@ -154,6 +194,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     const emptyBefore = items.length === 0 && customBoxes.length === 0;
     const stockCap = Math.max(0, Math.floor(Number(product.stock) || 0));
     if (stockCap <= 0) return;
+    if (isMarketProduct(product) && marketBlockReason(product)) return;
 
     const quantityAdded = Math.min(
       Math.max(1, Math.floor(quantity)),

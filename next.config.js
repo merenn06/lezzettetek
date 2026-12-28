@@ -24,6 +24,11 @@ const nextConfig = {
         destination: '/urunlerimiz',
         permanent: true,
       },
+      {
+        source: '/manav',
+        destination: '/ayse-teyzenin-pazari',
+        statusCode: 301,
+      },
     ];
   },
   async headers() {

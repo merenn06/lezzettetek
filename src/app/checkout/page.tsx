@@ -32,6 +32,7 @@ import {
 } from '@/lib/cart/buy-now-session';
 import { getEligibleProductSubtotalForShipping } from '@/lib/cart/shipping-subtotal';
 import { evaluateJarMinimum } from '@/lib/cart/minimum-jars';
+import { isMarketProduct, MARKET_SALES_CHANNEL } from '@/lib/manav/market-product';
 
 const META_PIXEL_READY_EVENT = 'meta-pixel-ready';
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? '';
@@ -258,6 +259,7 @@ export default function CheckoutPage() {
         item_name: item.product.name,
         price: item.product.price || 0,
         quantity: item.quantity,
+        ...(isMarketProduct(item.product) ? { item_category: MARKET_SALES_CHANNEL } : {}),
       })),
       ...checkoutBoxes.map((box) => ({
         item_id: `custom_box_${box.id}`,

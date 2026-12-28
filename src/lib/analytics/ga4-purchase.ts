@@ -6,6 +6,7 @@ export type Ga4PurchaseLineItem = {
   productName: string;
   quantity: number;
   unitPrice: number;
+  itemCategory?: string;
 };
 
 export type Ga4PurchasePayload = {
@@ -20,6 +21,7 @@ export type Ga4PurchasePayload = {
     item_name: string;
     price: number;
     quantity: number;
+    item_category?: string;
   }>;
 };
 
@@ -39,6 +41,7 @@ export function buildGa4PurchasePayload(
       item_name: item.productName || item.productId,
       price: Number(item.unitPrice) || 0,
       quantity: Number(item.quantity) || 0,
+      ...(item.itemCategory ? { item_category: item.itemCategory } : {}),
     }));
 
   if (items.length === 0) return null;

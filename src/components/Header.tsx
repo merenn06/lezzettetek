@@ -6,6 +6,8 @@ import { usePathname } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { useCart } from "@/contexts/CartContext";
 import { useSiteChrome } from "@/contexts/SiteChromeContext";
+import { isManavEnabled } from "@/lib/manav/is-manav-enabled";
+import { MARKET_PATH } from "@/lib/manav/market-product";
 import AccountButton from "./AccountButton";
 import AuthModal from "./AuthModal";
 import HeaderSearch from "./HeaderSearch";
@@ -43,9 +45,12 @@ export default function Header() {
     return () => window.removeEventListener('auth-state-changed', handleAuthStateChange);
   }, [pathname]);
 
-  const links = [
+  const links: Array<{ href: string; label: string; isNew?: boolean }> = [
     { href: "/", label: "Ana Sayfa" },
     { href: "/urunlerimiz", label: "Ürünlerimiz" },
+    isManavEnabled()
+      ? { href: MARKET_PATH, label: "Ayşe Teyze'nin Pazarı", isNew: true }
+      : { href: MARKET_PATH, label: "Ayşe Teyze'nin Pazarı (Yakında)" },
     { href: "/toptan-satis", label: "Toptan Satış" },
     { href: "/tarifler", label: "Tarifler" },
     { href: "/hakkimizda", label: "Hakkımızda" },
@@ -153,13 +158,20 @@ export default function Header() {
             <Link
               key={link.href}
               href={link.href}
-              className={`rounded-md px-3 py-1.5 text-[15px] font-semibold transition-colors md:text-base ${
-                isActive(link.href)
+              className={`whitespace-nowrap rounded-md px-1.5 py-1.5 text-[13px] font-semibold transition-colors lg:px-3 lg:text-base ${
+                link.isNew
+                  ? 'text-[#B23A2B] hover:text-[#8E2D21]'
+                  : isActive(link.href)
                   ? 'text-[#35452E]'
                   : 'text-[#242424] hover:text-[#35452E]'
               }`}
             >
               {link.label}
+              {link.isNew && (
+                <span className="ml-1.5 rounded-full bg-[#B23A2B] px-1.5 py-0.5 align-middle text-[10px] font-bold leading-none tracking-wide text-white">
+                  YENİ
+                </span>
+              )}
             </Link>
           ))}
         </div>
@@ -188,10 +200,19 @@ export default function Header() {
                 href={link.href}
                 onClick={() => setMobileOpen(false)}
                 className={`rounded-lg px-3 py-3 text-[15px] font-semibold md:text-base ${
-                  isActive(link.href) ? 'bg-[#F7F3E8] text-[#35452E]' : 'text-[#242424]'
+                  link.isNew
+                    ? `text-[#B23A2B] ${isActive(link.href) ? 'bg-[#F7F3E8]' : ''}`
+                    : isActive(link.href)
+                    ? 'bg-[#F7F3E8] text-[#35452E]'
+                    : 'text-[#242424]'
                 }`}
               >
                 {link.label}
+                {link.isNew && (
+                  <span className="ml-1.5 rounded-full bg-[#B23A2B] px-1.5 py-0.5 align-middle text-[10px] font-bold leading-none tracking-wide text-white">
+                    YENİ
+                  </span>
+                )}
               </Link>
             ))}
           </div>

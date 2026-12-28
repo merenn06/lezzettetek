@@ -3,6 +3,8 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { Minus, Plus, X } from 'lucide-react';
+import WickerBasket from '@/components/manav/WickerBasket';
+import { isMarketProduct, marketBlockReason } from '@/lib/manav/market-product';
 import type { Product } from '@/types/product';
 
 type CartLineItemProps = {
@@ -44,6 +46,10 @@ export default function CartLineItem({
             sizes="(max-width: 768px) 96px, 124px"
             className="object-contain p-1.5"
           />
+        ) : isMarketProduct(product) ? (
+          <span className="flex h-full items-center justify-center p-1.5">
+            <WickerBasket slug={product.slug} color={product.swatch_color} />
+          </span>
         ) : (
           <span className="flex h-full items-center justify-center text-xs text-[#242424]/40">Görsel yok</span>
         )}
@@ -63,7 +69,13 @@ export default function CartLineItem({
         </div>
         <p className="mt-0.5 text-xs text-[#242424] md:text-sm">
           Birim: <span className="retail-amount">{formatPrice(unitPrice)} ₺</span>
+          {isMarketProduct(product) && product.unit_label ? ` / ${product.unit_label}` : ''}
         </p>
+        {isMarketProduct(product) && marketBlockReason(product) && (
+          <p role="status" className="mt-1 text-sm font-medium text-[#B23A2B]">
+            Bugün satışta değil. Siparişi tamamlamak için sepetten kaldırın.
+          </p>
+        )}
 
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
           <div className="inline-flex items-center overflow-hidden rounded-lg border border-[#E8E2D8]" aria-label="Adet">

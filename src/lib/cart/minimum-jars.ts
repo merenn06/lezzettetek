@@ -1,3 +1,5 @@
+import { isMarketProduct } from '@/lib/manav/market-product';
+
 export const MIN_RETAIL_JARS = 3;
 
 export const SINGLE_JAR_HINT =
@@ -30,6 +32,7 @@ const SOSLU_ENGINAR_JARS = 4;
 type JarProduct = {
   name?: string | null;
   slug?: string | null;
+  sales_channel?: string | null;
 };
 
 export type JarLine = {
@@ -62,6 +65,7 @@ export function isCampaignPack(product: JarProduct): boolean {
 }
 
 export function isSingleJarProduct(product: JarProduct): boolean {
+  if (isMarketProduct(product)) return false;
   if (isCampaignPack(product) || isFreshArtichokePack(product) || isSosluEnginarPack(product)) {
     return false;
   }
@@ -70,7 +74,7 @@ export function isSingleJarProduct(product: JarProduct): boolean {
 
 export function jarsInLine(product: JarProduct, quantity: number): number {
   const qty = Math.max(0, Math.floor(quantity) || 0);
-  if (qty === 0 || isFreshArtichokePack(product)) return 0;
+  if (qty === 0 || isMarketProduct(product) || isFreshArtichokePack(product)) return 0;
   if (isSosluEnginarPack(product)) {
     return (multiPackJarCount(product) ?? SOSLU_ENGINAR_JARS) * qty;
   }
@@ -111,6 +115,7 @@ export function jarMinimumMessage(deficit: number): string | null {
  * Yalnızca tekli kavanozlardan oluşan sepette toplam 3 kavanoz gerekir.
  * Kampanya paketlerinden biri sepetteyse şart kalkar; paket çıkınca yeniden işler.
  * Diğer hazır paketlerin içindeki kavanozlar minimuma sayılır.
+ * Manav ürünleri kavanoz sayılmaz ve şartı kaldırmaz.
  */
 export function evaluateJarMinimum(lines: JarLine[]): JarMinimumState {
   let jars = 0;
@@ -119,7 +124,7 @@ export function evaluateJarMinimum(lines: JarLine[]): JarMinimumState {
 
   for (const line of lines) {
     const qty = Math.max(0, Math.floor(line.quantity) || 0);
-    if (qty === 0) continue;
+    if (qty === 0 || isMarketProduct(line.product)) continue;
     if (isCampaignPack(line.product)) {
       hasCampaignPack = true;
       continue;

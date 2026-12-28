@@ -44,19 +44,22 @@ export async function fetchOrderPurchaseAnalyticsLines(
   ];
 
   const productNames = new Map<string, string>();
+  const productChannels = new Map<string, string>();
   if (productIds.length > 0) {
     const { data: products } = await supabase
       .from('products')
-      .select('id, name')
+      .select('id, name, sales_channel')
       .in('id', productIds);
     for (const p of products ?? []) {
       productNames.set(String(p.id), String(p.name));
+      productChannels.set(String(p.id), String(p.sales_channel));
     }
   }
 
   const retailLines: RetailOrderLineSnapshot[] = retailRows.map((row) => ({
     ...row,
     product_name: productNames.get(String(row.product_id)) ?? null,
+    sales_channel: productChannels.get(String(row.product_id)) ?? null,
   }));
 
   const { data: boxes } = await supabase

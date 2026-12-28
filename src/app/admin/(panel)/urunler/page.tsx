@@ -3,6 +3,22 @@
 import { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import { Product, ProductCategory } from '@/types/product';
+import {
+  DEFAULT_SWATCH_COLOR,
+  isMarketProduct,
+  MARKET_ORIGINS,
+  MARKET_SECTIONS,
+} from '@/lib/manav/market-product';
+
+const EMPTY_MARKET_FORM = {
+  salesChannel: 'retail',
+  marketSection: 'meyve',
+  originType: 'bahce',
+  unitLabel: 'kg',
+  swatchColor: DEFAULT_SWATCH_COLOR,
+  isAvailableToday: true,
+  isActive: true,
+};
 
 // Slugify function
 function slugify(text: string): string {
@@ -39,7 +55,10 @@ export default function AdminUrunlerPage() {
     categoryId: '',
     imageFile: null as File | null,
     imageFile2: null as File | null,
+    ...EMPTY_MARKET_FORM,
   });
+  const isMarketForm = isMarketProduct({ sales_channel: formData.salesChannel });
+  const [togglingId, setTogglingId] = useState<string | null>(null);
 
   useEffect(() => {
     fetchProducts();
@@ -91,6 +110,35 @@ export default function AdminUrunlerPage() {
   const handleSlugChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSlugManuallyEdited(true);
     setFormData((prev) => ({ ...prev, slug: e.target.value }));
+  };
+
+  const handleCheckboxChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { name, checked } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: checked }));
+  };
+
+  const handleToggleToday = async (product: Product) => {
+    const next = product.is_available_today === false;
+    setTogglingId(product.id);
+    try {
+      const response = await fetch(`/api/admin/products/${product.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ is_available_today: next }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || 'Güncelleme başarısız');
+      }
+      setProducts((prev) =>
+        prev.map((p) => (p.id === product.id ? { ...p, is_available_today: next } : p))
+      );
+    } catch (error) {
+      console.error('Availability toggle error:', error);
+      alert(error instanceof Error ? error.message : 'Güncelleme başarısız');
+    } finally {
+      setTogglingId(null);
+    }
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -225,6 +273,20 @@ export default function AdminUrunlerPage() {
         category_id: formData.categoryId.trim() || null,
         image_url: imageUrl,
         image_url_2: imageUrl2,
+        // Kavanoz kayıtlarına manav alanı gönderilmez; kanal değiştiyse retail bildirilir.
+        ...(isMarketForm
+          ? {
+              sales_channel: 'manav',
+              market_section: formData.marketSection,
+              origin_type: formData.originType,
+              unit_label: formData.unitLabel.trim(),
+              swatch_color: formData.swatchColor,
+              is_available_today: formData.isAvailableToday,
+              is_active: formData.isActive,
+            }
+          : editingProduct && isMarketProduct(editingProduct)
+          ? { sales_channel: 'retail' }
+          : {}),
       };
 
       let response;
@@ -279,13 +341,20 @@ export default function AdminUrunlerPage() {
       price: product.price.toString(),
       compareAtPrice: product.compare_at_price != null ? String(product.compare_at_price) : '',
       stock: product.stock.toString(),
-      description: product.description,
+      description: product.description || '',
       content: product.content || '',
       unitPriceText: product.unit_price_text || '',
       origin: product.origin || '',
       categoryId: product.category_id || product.category?.id || '',
       imageFile: null,
       imageFile2: null,
+      salesChannel: isMarketProduct(product) ? 'manav' : 'retail',
+      marketSection: product.market_section || EMPTY_MARKET_FORM.marketSection,
+      originType: product.origin_type || EMPTY_MARKET_FORM.originType,
+      unitLabel: product.unit_label || EMPTY_MARKET_FORM.unitLabel,
+      swatchColor: product.swatch_color || EMPTY_MARKET_FORM.swatchColor,
+      isAvailableToday: product.is_available_today !== false,
+      isActive: product.is_active !== false,
     });
     // Scroll to form
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -330,6 +399,7 @@ export default function AdminUrunlerPage() {
       categoryId: '',
       imageFile: null,
       imageFile2: null,
+      ...EMPTY_MARKET_FORM,
     });
     setEditingProduct(null);
     setSlugManuallyEdited(false);
@@ -369,6 +439,112 @@ export default function AdminUrunlerPage() {
           </h2>
 
           <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label htmlFor="salesChannel" className="block text-sm font-medium text-gray-700 mb-1">
+                Satış kanalı
+              </label>
+              <select
+                id="salesChannel"
+                name="salesChannel"
+                value={formData.salesChannel}
+                onChange={handleInputChange}
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
+              >
+                <option value="retail">Ürünlerimiz (retail)</option>
+                <option value="manav">Ayşe Teyze&apos;nin Pazarı (manav)</option>
+              </select>
+            </div>
+
+            {isMarketForm && (
+              <fieldset className="grid grid-cols-1 gap-4 rounded-lg border border-green-200 bg-green-50 p-4 md:grid-cols-2">
+                <legend className="px-2 text-sm font-semibold text-green-900">Manav bilgileri</legend>
+                <div>
+                  <label htmlFor="marketSection" className="block text-sm font-medium text-gray-700 mb-1">
+                    Tezgâh bölümü
+                  </label>
+                  <select
+                    id="marketSection"
+                    name="marketSection"
+                    value={formData.marketSection}
+                    onChange={handleInputChange}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
+                  >
+                    {MARKET_SECTIONS.map((section) => (
+                      <option key={section.id} value={section.id}>
+                        {section.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="originType" className="block text-sm font-medium text-gray-700 mb-1">
+                    Köken
+                  </label>
+                  <select
+                    id="originType"
+                    name="originType"
+                    value={formData.originType}
+                    onChange={handleInputChange}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
+                  >
+                    {MARKET_ORIGINS.map((origin) => (
+                      <option key={origin.id} value={origin.id}>
+                        {origin.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="unitLabel" className="block text-sm font-medium text-gray-700 mb-1">
+                    Birim <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    id="unitLabel"
+                    name="unitLabel"
+                    value={formData.unitLabel}
+                    onChange={handleInputChange}
+                    placeholder="Örn: kg, adet, 500 g file"
+                    required
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="swatchColor" className="block text-sm font-medium text-gray-700 mb-1">
+                    Meyve rengi (görsel yoksa)
+                  </label>
+                  <input
+                    type="color"
+                    id="swatchColor"
+                    name="swatchColor"
+                    value={formData.swatchColor}
+                    onChange={handleInputChange}
+                    className="h-[42px] w-full rounded-lg border border-gray-300 px-2 py-1"
+                  />
+                </div>
+                <label className="flex min-h-[44px] items-center gap-3 text-sm font-medium text-gray-700">
+                  <input
+                    type="checkbox"
+                    name="isAvailableToday"
+                    checked={formData.isAvailableToday}
+                    onChange={handleCheckboxChange}
+                    className="h-5 w-5"
+                  />
+                  Bugün tezgâhta var
+                </label>
+                <label className="flex min-h-[44px] items-center gap-3 text-sm font-medium text-gray-700">
+                  <input
+                    type="checkbox"
+                    name="isActive"
+                    checked={formData.isActive}
+                    onChange={handleCheckboxChange}
+                    className="h-5 w-5"
+                  />
+                  Sitede yayında
+                </label>
+              </fieldset>
+            )}
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-1">
@@ -545,7 +721,13 @@ export default function AdminUrunlerPage() {
 
             <div>
               <label htmlFor="description" className="block text-sm font-medium text-gray-700 mb-1">
-                Açıklama <span className="text-red-500">*</span>
+                {isMarketForm ? (
+                  'Kısa not (opsiyonel)'
+                ) : (
+                  <>
+                    Açıklama <span className="text-red-500">*</span>
+                  </>
+                )}
               </label>
               <textarea
                 id="description"
@@ -553,7 +735,7 @@ export default function AdminUrunlerPage() {
                 value={formData.description}
                 onChange={handleInputChange}
                 rows={4}
-                required
+                required={!isMarketForm}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
               />
             </div>
@@ -614,6 +796,7 @@ export default function AdminUrunlerPage() {
                     <th className="text-left py-3 px-4 font-semibold text-gray-700">Ad</th>
                     <th className="text-left py-3 px-4 font-semibold text-gray-700">Fiyat</th>
                     <th className="text-left py-3 px-4 font-semibold text-gray-700">Stok</th>
+                    <th className="text-left py-3 px-4 font-semibold text-gray-700">Tezgâh</th>
                     <th className="text-left py-3 px-4 font-semibold text-gray-700">Slug</th>
                     <th className="text-left py-3 px-4 font-semibold text-gray-700">Oluşturulma</th>
                     <th className="text-left py-3 px-4 font-semibold text-gray-700">İşlemler</th>
@@ -625,7 +808,7 @@ export default function AdminUrunlerPage() {
                       <td className="py-3 px-4">
                         {product.image_url ? (
                           <Image
-                            src={product.image_url}
+                            src={product.image_url.trim()}
                             alt={product.name}
                             width={64}
                             height={64}
@@ -640,6 +823,32 @@ export default function AdminUrunlerPage() {
                       <td className="py-3 px-4 font-medium text-gray-900">{product.name}</td>
                       <td className="py-3 px-4 text-gray-700">{formatPrice(product.price)} ₺</td>
                       <td className="py-3 px-4 text-gray-700">{product.stock}</td>
+                      <td className="py-3 px-4 text-sm">
+                        {isMarketProduct(product) ? (
+                          <div className="flex flex-col items-start gap-1">
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={product.is_available_today !== false}
+                              aria-label={`${product.name} bugün tezgâhta`}
+                              disabled={togglingId === product.id}
+                              onClick={() => void handleToggleToday(product)}
+                              className={`min-h-[36px] whitespace-nowrap rounded-full px-3 font-semibold transition-colors disabled:opacity-50 ${
+                                product.is_available_today !== false
+                                  ? 'bg-green-700 text-white hover:bg-green-800'
+                                  : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                              }`}
+                            >
+                              {product.is_available_today !== false ? 'Bugün var' : 'Bugün yok'}
+                            </button>
+                            {product.is_active === false && (
+                              <span className="text-xs text-gray-500">Yayında değil</span>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-gray-400">-</span>
+                        )}
+                      </td>
                       <td className="py-3 px-4 text-gray-600 text-sm">{product.slug}</td>
                       <td className="py-3 px-4 text-gray-600 text-sm">
                         {formatDate(product.created_at)}

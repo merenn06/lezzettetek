@@ -22,6 +22,7 @@ const ALLOWED_CUSTOM_DATA_KEYS = new Set([
   "contents",
   "num_items",
   "content_name",
+  "content_category",
 ]);
 
 type BrowserCapiEventRequestBody = {
@@ -55,7 +56,12 @@ function sanitizeCustomData(value: unknown): MetaCapiCustomData | undefined {
       continue;
     }
 
-    if (key === "currency" || key === "content_type" || key === "content_name") {
+    if (
+      key === "currency" ||
+      key === "content_type" ||
+      key === "content_name" ||
+      key === "content_category"
+    ) {
       if (typeof raw === "string" && raw.trim()) {
         sanitized[key] = raw.trim();
       }

@@ -7,6 +7,8 @@ import CartCustomBoxCard from '@/components/cart/CartCustomBoxCard';
 import CartWhatsAppSupport from '@/components/whatsapp/CartWhatsAppSupport';
 import { getProductDetailPath } from '@/lib/products/product-detail-path';
 import type { StoredCustomBox } from '@/types/custom-box';
+import WickerBasket from '@/components/manav/WickerBasket';
+import { isMarketProduct } from '@/lib/manav/market-product';
 import type { Product } from '@/types/product';
 
 type SummaryCartItem = {
@@ -267,6 +269,10 @@ function CheckoutSummaryLine({
             sizes={compact ? '48px' : '56px'}
             className="object-contain p-0.5"
           />
+        ) : isMarketProduct(product) ? (
+          <span className="flex h-full items-center justify-center p-1.5">
+            <WickerBasket slug={product.slug} color={product.swatch_color} />
+          </span>
         ) : (
           <span className="flex h-full items-center justify-center text-[10px] text-[#242424]/40">—</span>
         )}
