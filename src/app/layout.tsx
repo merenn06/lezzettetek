@@ -6,8 +6,10 @@ import "./globals.css";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { CartProvider } from "@/contexts/CartContext";
+import { FreeShippingPromoProvider } from "@/contexts/FreeShippingPromoContext";
 import { SiteChromeProvider } from "@/contexts/SiteChromeContext";
 import { FlyToCartProvider } from "@/contexts/FlyToCartContext";
+import { isFreeShippingPromoActive } from "@/lib/shipping/free-shipping-promo";
 import MiniCart from "@/components/MiniCart";
 import CartAddedToast from "@/components/cart/CartAddedToast";
 import MobileShopFloatingButtons from "@/components/mobile/MobileShopFloatingButtons";
@@ -83,25 +85,27 @@ export default function RootLayout({
         <MetaPixel />
         <GoogleAdsConsentSync />
         <CartProvider>
-          <SiteChromeProvider>
-            <FlyToCartProvider>
-              <Suspense fallback={null}>
-                <MetaFbclidCapture />
-                <MarketingAttributionTracker />
-              </Suspense>
-              <MetaPageViewTracker />
-              <Header />
-              <main className="flex-1">
-                {children}
-              </main>
-              <Footer />
-              <MiniCart />
-              <CartAddedToast />
-              <MobileShopFloatingButtons />
-              <FlyToCartAnimation />
-              <MarketingConsentBanner />
-            </FlyToCartProvider>
-          </SiteChromeProvider>
+          <FreeShippingPromoProvider initialActive={isFreeShippingPromoActive(new Date())}>
+            <SiteChromeProvider>
+              <FlyToCartProvider>
+                <Suspense fallback={null}>
+                  <MetaFbclidCapture />
+                  <MarketingAttributionTracker />
+                </Suspense>
+                <MetaPageViewTracker />
+                <Header />
+                <main className="flex-1">
+                  {children}
+                </main>
+                <Footer />
+                <MiniCart />
+                <CartAddedToast />
+                <MobileShopFloatingButtons />
+                <FlyToCartAnimation />
+                <MarketingConsentBanner />
+              </FlyToCartProvider>
+            </SiteChromeProvider>
+          </FreeShippingPromoProvider>
         </CartProvider>
       </body>
     </html>

@@ -1,12 +1,18 @@
 'use client';
 
 import { Truck } from 'lucide-react';
+import { useCartFreeShippingPromo } from '@/contexts/FreeShippingPromoContext';
+import { MIN_RETAIL_JARS } from '@/lib/cart/minimum-jars';
 import {
   FREE_SHIPPING_THRESHOLD,
   freeShippingProgressPercent,
   isFreeShippingEligible,
   remainingForFreeShipping,
 } from '@/lib/shipping';
+import {
+  FREE_SHIPPING_PROMO_CART_LABEL,
+  freeShippingPromoMissingJarsMessage,
+} from '@/lib/shipping/free-shipping-promo';
 
 type FreeShippingProgressBarProps = {
   /** İndirim sonrası ürün toplamı; sepette genelde kupon yok */
@@ -18,6 +24,8 @@ type FreeShippingProgressBarProps = {
   cartEligibleProductSubtotal?: number;
   /** Sepet eşiğin altındayken bu kutu ile ücretsiz kargo sağlanacaksa */
   freeShippingWithCurrentBox?: boolean;
+  /** Kutu oluşturucu: henüz sepette olmayan kutunun kavanoz kapasitesi */
+  pendingBoxCapacity?: number;
   formatPrice?: (n: number) => string;
   className?: string;
   compact?: boolean;
@@ -30,13 +38,21 @@ export default function FreeShippingProgressBar({
   eligibleProductSubtotal,
   cartEligibleProductSubtotal,
   freeShippingWithCurrentBox = false,
+  pendingBoxCapacity = 0,
   formatPrice = defaultFormat,
   className = '',
   compact = false,
 }: FreeShippingProgressBarProps) {
+  const promo = useCartFreeShippingPromo();
   const remaining = remainingForFreeShipping(eligibleProductSubtotal);
-  const qualified = isFreeShippingEligible(eligibleProductSubtotal);
-  const progress = freeShippingProgressPercent(eligibleProductSubtotal);
+  const thresholdReached = isFreeShippingEligible(eligibleProductSubtotal);
+  const missingJars = Math.max(0, promo.missingJars - pendingBoxCapacity);
+  const qualified = thresholdReached || (promo.active && missingJars === 0);
+  const progress = qualified
+    ? 100
+    : promo.active
+      ? ((MIN_RETAIL_JARS - missingJars) / MIN_RETAIL_JARS) * 100
+      : freeShippingProgressPercent(eligibleProductSubtotal);
   const cartAlreadyFreeShipping =
     cartEligibleProductSubtotal != null &&
     isFreeShippingEligible(cartEligibleProductSubtotal);
@@ -54,11 +70,19 @@ export default function FreeShippingProgressBar({
         <p className={`text-[#242424] leading-snug ${compact ? 'text-xs' : 'text-sm'}`}>
           {qualified ? (
             <span className="font-semibold text-[#35452E]">
-              {cartAlreadyFreeShipping
-                ? 'Sepetinizde kargo ücretsiz'
-                : freeShippingWithCurrentBox
-                  ? 'Bu kutuyla kargonuz ücretsiz olacak!'
-                  : 'Tebrikler! Kargonuz ücretsiz.'}
+              {promo.active
+                ? promo.applies || pendingBoxCapacity === 0
+                  ? FREE_SHIPPING_PROMO_CART_LABEL
+                  : 'Bu kutuyla kargonuz ücretsiz olacak!'
+                : cartAlreadyFreeShipping
+                  ? 'Sepetinizde kargo ücretsiz'
+                  : freeShippingWithCurrentBox
+                    ? 'Bu kutuyla kargonuz ücretsiz olacak!'
+                    : 'Tebrikler! Kargonuz ücretsiz.'}
+            </span>
+          ) : promo.active ? (
+            <span className="font-semibold text-[#35452E]">
+              {freeShippingPromoMissingJarsMessage(missingJars)}
             </span>
           ) : (
             <>
@@ -76,8 +100,8 @@ export default function FreeShippingProgressBar({
         className="h-1.5 w-full overflow-hidden rounded-full bg-white/80"
         role="progressbar"
         aria-valuemin={0}
-        aria-valuemax={FREE_SHIPPING_THRESHOLD}
-        aria-valuenow={Math.min(eligibleProductSubtotal, FREE_SHIPPING_THRESHOLD)}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(progress)}
         aria-label={qualified ? 'Ücretsiz kargo kazanıldı' : 'Ücretsiz kargo ilerlemesi'}
       >
         <div

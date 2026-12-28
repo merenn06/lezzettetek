@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
 import { useCart } from '@/contexts/CartContext';
+import { useFreeShippingPromoActive } from '@/contexts/FreeShippingPromoContext';
 import { useFlyToCart } from '@/contexts/FlyToCartContext';
 import type { Product } from '@/types/product';
 import {
@@ -31,6 +32,7 @@ export default function CartUpsellSuggestions({
 }: CartUpsellSuggestionsProps) {
   const { items, addItem } = useCart();
   const { triggerAnimation } = useFlyToCart();
+  const promoActive = useFreeShippingPromoActive();
   const [catalog, setCatalog] = useState<Product[]>([]);
 
   useEffect(() => {
@@ -54,7 +56,7 @@ export default function CartUpsellSuggestions({
 
   const suggestions = useMemo(() => {
     const remaining = remainingForFreeShipping(eligibleProductSubtotal);
-    const freeAlready = isFreeShippingEligible(eligibleProductSubtotal);
+    const freeAlready = promoActive || isFreeShippingEligible(eligibleProductSubtotal);
     const cartCategoryIds = items
       .map((i) => i.product.category_id)
       .filter((id): id is string => Boolean(id));
@@ -68,7 +70,11 @@ export default function CartUpsellSuggestions({
       cartCategoryIds,
       max: cartPage ? 4 : undefined,
     });
-  }, [catalog, items, eligibleProductSubtotal, cartPage]);
+  }, [catalog, items, eligibleProductSubtotal, cartPage, promoActive]);
+
+  // Kampanyada kargo tutara değil kavanoz sayısına bağlı; tutar eşiği ipucu yanıltır.
+  const unlocksFreeShipping = (product: Product) =>
+    !promoActive && productUnlocksFreeShipping(eligibleProductSubtotal, product.price);
 
   if (suggestions.length === 0) return null;
 
@@ -101,7 +107,7 @@ export default function CartUpsellSuggestions({
               <CartRecommendationCard
                 product={product}
                 formatPrice={formatPrice}
-                freeShippingHint={productUnlocksFreeShipping(eligibleProductSubtotal, product.price)}
+                freeShippingHint={unlocksFreeShipping(product)}
                 onAdd={() => addItem(product)}
                 className="h-full w-full"
               />
@@ -154,7 +160,7 @@ export default function CartUpsellSuggestions({
             </div>
             <div className="min-w-0">
               <p className="retail-product-name text-xs leading-snug">{product.name}</p>
-              {productUnlocksFreeShipping(eligibleProductSubtotal, product.price) && (
+              {unlocksFreeShipping(product) && (
                 <p className="mt-0.5 text-[10px] font-semibold leading-snug text-[#35452E]">
                   Bu ürünle kargo bedava!
                 </p>

@@ -5,6 +5,9 @@ import type { Product } from '@/types/product';
 import { getProductPromoBadge } from '@/lib/products/product-promo-badge';
 import { getRetailUnitPrice } from '@/lib/products/retail-unit-price';
 import { isSingleJarProduct, SINGLE_JAR_HINT } from '@/lib/cart/minimum-jars';
+import { useFreeShippingPromoActive } from '@/contexts/FreeShippingPromoContext';
+import { FREE_SHIPPING_PROMO_SINGLE_JAR_HINT } from '@/lib/shipping/free-shipping-promo';
+import FreeShippingPromoBadge from '@/components/urunlerimiz/FreeShippingPromoBadge';
 import ProductImageSlider from '@/components/ProductImageSlider';
 import PromoSeal, { productHasPromoSeal } from '@/components/urunlerimiz/PromoSeal';
 import BuyNowButton from '@/components/cart/BuyNowButton';
@@ -29,6 +32,7 @@ export default function RetailProductCard(props: RetailProductCardProps) {
   const { product } = props;
   const isWholesale = props.variant === 'wholesale';
   const { buyNow, pendingProductId } = useBuyNow();
+  const promoActive = useFreeShippingPromoActive();
 
   const promoBadge = !isWholesale ? getProductPromoBadge(product) : null;
   const promoSeal = !isWholesale && productHasPromoSeal(product);
@@ -83,11 +87,12 @@ export default function RetailProductCard(props: RetailProductCardProps) {
                 {unitPrice.label}: {props.formatPrice(unitPrice.amount)} TL
               </p>
             )}
+            <FreeShippingPromoBadge product={product} className="mt-1.5" />
           </div>
         )}
         {!isWholesale && isSingleJarProduct(product) && (
           <p className="mt-1.5 text-[13px] font-medium leading-snug text-[#35452E] md:text-sm">
-            {SINGLE_JAR_HINT}
+            {promoActive ? FREE_SHIPPING_PROMO_SINGLE_JAR_HINT : SINGLE_JAR_HINT}
           </p>
         )}
         <Link

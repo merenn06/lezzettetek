@@ -1,6 +1,7 @@
 'use client';
 
 import { useCart } from '@/contexts/CartContext';
+import { useCartFreeShippingPromo } from '@/contexts/FreeShippingPromoContext';
 import { useSiteChrome } from '@/contexts/SiteChromeContext';
 import Link from 'next/link';
 import { ShoppingBag } from 'lucide-react';
@@ -45,7 +46,13 @@ export default function CartPage() {
   const subtotal = getTotalPrice();
   const totalItems = getTotalItems();
   const onlineDiscount = useOnlinePaymentDiscountParams();
-  const { baseline, online, onlineSavings } = useCartOrderTotals(subtotal, onlineDiscount);
+  const { applies: freeShippingPromo } = useCartFreeShippingPromo();
+  const { baseline, online, onlineSavings } = useCartOrderTotals(
+    subtotal,
+    onlineDiscount,
+    null,
+    freeShippingPromo
+  );
 
   const hasItems = items.length > 0 || customBoxes.length > 0;
 
@@ -191,7 +198,7 @@ export default function CartPage() {
 
       <CartMobileCheckoutBar
         grandTotal={baseline.total}
-        productSubtotal={subtotal}
+        freeShipping={baseline.shippingFee === 0}
         formatPrice={formatPrice}
         jarState={jarState}
         visible={showMobileCheckoutBar}

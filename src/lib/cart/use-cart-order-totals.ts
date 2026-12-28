@@ -20,18 +20,21 @@ export type CartOrderTotalsView = {
 export function buildCartOrderTotals(
   productSubtotal: number,
   onlineDiscount: OnlinePaymentDiscountParams | null,
-  couponCode?: string | null
+  couponCode?: string | null,
+  freeShippingPromo = false
 ): CartOrderTotalsView {
   const baseline = computeOrderTotals({
     productSubtotal,
     couponCode,
     paymentMethod: null,
+    freeShippingPromo,
   });
   const online = computeOrderTotals({
     productSubtotal,
     couponCode,
     paymentMethod: 'iyzico',
     onlinePaymentDiscount: onlineDiscount,
+    freeShippingPromo,
   });
   const onlineSavings = estimateOnlinePaymentSavings(
     productSubtotal,
@@ -62,10 +65,11 @@ export function buildCartOrderTotalsLegacyPercent(
 export function useCartOrderTotals(
   productSubtotal: number,
   onlineDiscount: OnlinePaymentDiscountParams | null,
-  couponCode?: string | null
+  couponCode?: string | null,
+  freeShippingPromo = false
 ): CartOrderTotalsView {
   return useMemo(
-    () => buildCartOrderTotals(productSubtotal, onlineDiscount, couponCode),
-    [productSubtotal, onlineDiscount, couponCode]
+    () => buildCartOrderTotals(productSubtotal, onlineDiscount, couponCode, freeShippingPromo),
+    [productSubtotal, onlineDiscount, couponCode, freeShippingPromo]
   );
 }

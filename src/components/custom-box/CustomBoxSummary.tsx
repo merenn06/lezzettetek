@@ -280,6 +280,7 @@ export default function CustomBoxSummary({
             eligibleProductSubtotal={shippingEligibleSubtotal}
             cartEligibleProductSubtotal={cartEligibleSubtotal}
             freeShippingWithCurrentBox={freeShippingWithCurrentBox}
+            pendingBoxCapacity={size.capacity}
             compact={compact}
           />
         </div>

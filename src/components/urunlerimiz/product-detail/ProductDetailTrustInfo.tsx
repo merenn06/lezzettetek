@@ -1,12 +1,15 @@
+'use client';
+
 import { Lock, ShieldCheck, Truck, Home } from 'lucide-react';
+import { useFreeShippingPromoActive } from '@/contexts/FreeShippingPromoContext';
 import { FREE_SHIPPING_THRESHOLD } from '@/lib/shipping';
+import { FREE_SHIPPING_PROMO_TRUST_LABEL } from '@/lib/shipping/free-shipping-promo';
 
 const freeShippingLabel = `${FREE_SHIPPING_THRESHOLD.toLocaleString('tr-TR', {
   maximumFractionDigits: 0,
 })} TL ve üzeri ücretsiz kargo`;
 
 const TRUST_ITEMS = [
-  { label: freeShippingLabel, Icon: Truck },
   { label: 'Güvenli ödeme', Icon: Lock },
   { label: 'Kapıda ödeme seçeneği', Icon: Home },
   {
@@ -16,9 +19,15 @@ const TRUST_ITEMS = [
 ] as const;
 
 export default function ProductDetailTrustInfo() {
+  const promoActive = useFreeShippingPromoActive();
+  const shippingItem = {
+    label: promoActive ? FREE_SHIPPING_PROMO_TRUST_LABEL : freeShippingLabel,
+    Icon: Truck,
+  };
+
   return (
     <ul className="grid gap-3 border-t border-[#E8E2D8]/60 pt-4 text-[#242424] sm:grid-cols-2">
-      {TRUST_ITEMS.map(({ label, Icon }) => (
+      {[shippingItem, ...TRUST_ITEMS].map(({ label, Icon }) => (
         <li key={label} className="flex gap-2.5 text-sm leading-snug md:text-[15px]">
           <Icon className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[#35452E]" strokeWidth={1.75} aria-hidden />
           <span>{label}</span>

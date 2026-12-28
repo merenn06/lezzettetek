@@ -1,6 +1,7 @@
 'use client';
 
 import { useCart } from '@/contexts/CartContext';
+import { useCartFreeShippingPromo } from '@/contexts/FreeShippingPromoContext';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
@@ -112,7 +113,13 @@ export default function MiniCart() {
   const hasItems = items.length > 0 || customBoxes.length > 0;
   const jarState = evaluateJarMinimum(items);
   const onlineDiscount = useOnlinePaymentDiscountParams();
-  const { baseline, online, onlineSavings } = useCartOrderTotals(totalPrice, onlineDiscount);
+  const { applies: freeShippingPromo } = useCartFreeShippingPromo();
+  const { baseline, online, onlineSavings } = useCartOrderTotals(
+    totalPrice,
+    onlineDiscount,
+    null,
+    freeShippingPromo
+  );
 
   if (!isMiniCartOpen) return null;
 

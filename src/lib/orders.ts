@@ -5,6 +5,11 @@ import {
   singlePriceFromPack,
 } from '@/lib/products/retail-single-price';
 import { computeOrderTotals } from '@/lib/shipping/order-totals';
+import {
+  FREE_SHIPPING_PROMO_TAG,
+  isFreeShippingPromoActive,
+  resolveFreeShippingPromoCart,
+} from '@/lib/shipping/free-shipping-promo';
 import { resolveOnlinePaymentDiscountParams } from '@/lib/payment/online-discount-math';
 import { fetchOnlinePaymentDiscountSettings } from '@/lib/payment/online-discount-settings.server';
 import type { OnlinePaymentDiscountSettings } from '@/lib/payment/online-discount-math';
@@ -26,6 +31,9 @@ export type OrderItemInput = {
   product_name: string;
   unit_price: number;
   quantity: number;
+  /** Veritabanından gelir; kargo kampanyası paketleri slug ile tanır */
+  product_slug?: string | null;
+  sales_channel?: string | null;
 };
 
 export type RawOrderLineInput = {
@@ -172,6 +180,8 @@ export async function resolveOrderItemsFromDatabase(
       product_name: String(product.name),
       unit_price: unitPrice,
       quantity,
+      product_slug: product.slug ?? null,
+      sales_channel: salesChannel,
     });
   }
 
@@ -186,6 +196,25 @@ export async function resolveOrderItemsFromDatabase(
   }
 
   return resolved;
+}
+
+export function orderQualifiesForFreeShippingPromo(
+  items: OrderItemInput[],
+  boxes: ResolvedCustomBoxForOrder[],
+  now: Date
+): boolean {
+  return resolveFreeShippingPromoCart({
+    promoActive: isFreeShippingPromoActive(now),
+    lines: items.map((item) => ({
+      product: {
+        name: item.product_name,
+        slug: item.product_slug,
+        sales_channel: item.sales_channel,
+      },
+      quantity: item.quantity,
+    })),
+    boxes,
+  }).applies;
 }
 
 type CommittedBoxRollback = {
@@ -304,6 +333,8 @@ async function persistCustomBoxesForOrder(
 export type CreateOrderWithItemsOptions = {
   /** Aynı HTTP isteğinde tek indirim ayarı snapshot'ı (çift fetch önlenir) */
   onlinePaymentDiscountSettings?: OnlinePaymentDiscountSettings;
+  /** Aynı istekte tek karar: önizleme ve kayıt gece yarısında ayrışmaz */
+  freeShippingPromo?: boolean;
 };
 
 export type CreateOrderWithItemsResult = {
@@ -358,12 +389,16 @@ export async function createOrderWithItems(
     orderData.payment_method,
     onlineSettings
   );
+  const freeShippingPromo =
+    options.freeShippingPromo ??
+    orderQualifiesForFreeShippingPromo(items ?? [], customBoxes, new Date());
   const totals = computeOrderTotals({
     productSubtotal: subtotal,
     couponCode: orderData.campaign_code,
     isCod: isCOD,
     paymentMethod: orderData.payment_method,
     onlinePaymentDiscount: onlineDiscount,
+    freeShippingPromo,
   });
 
   const discountAmount = totals.discountAmount;
@@ -426,6 +461,10 @@ export async function createOrderWithItems(
     invoice_tax_number: orderData.invoice_tax_number || null,
     invoice_tax_office: orderData.invoice_tax_office || null,
   };
+
+  if (freeShippingPromo) {
+    orderInsertRow.notes = FREE_SHIPPING_PROMO_TAG;
+  }
 
   if (shippingFeeColumnReady) {
     orderInsertRow.shipping_fee = normalizeCustomerShippingFeeSnapshot(totals.shippingFee);

@@ -2,6 +2,7 @@
 
 import { useMemo } from 'react';
 import { useCart } from '@/contexts/CartContext';
+import { useCartFreeShippingPromo } from '@/contexts/FreeShippingPromoContext';
 import { buildWhatsappCartMessage } from '@/lib/whatsapp/cart-message';
 import { estimateOnlinePaymentSavings } from '@/lib/shipping/order-totals';
 import { useOnlinePaymentDiscountParams } from '@/components/payment/OnlinePaymentDiscountNotice';
@@ -28,9 +29,10 @@ export default function CartWhatsAppSupport({
   const { items, customBoxes, getTotalPrice, getTotalItems } = useCart();
   const subtotal = getTotalPrice();
   const onlineDiscount = useOnlinePaymentDiscountParams();
+  const { applies: freeShippingPromo } = useCartFreeShippingPromo();
   const { baseline, onlineSavings } = useMemo(
-    () => buildCartOrderTotals(subtotal, onlineDiscount, couponCode),
-    [subtotal, onlineDiscount, couponCode]
+    () => buildCartOrderTotals(subtotal, onlineDiscount, couponCode, freeShippingPromo),
+    [subtotal, onlineDiscount, couponCode, freeShippingPromo]
   );
 
   const message = useMemo(
@@ -44,8 +46,9 @@ export default function CartWhatsAppSupport({
         customBoxes,
         couponCode,
         onlinePaymentSavingsHint: onlineSavings > 0.005 ? onlineSavings : undefined,
+        freeShippingPromo,
       }),
-    [items, customBoxes, couponCode, onlineSavings]
+    [items, customBoxes, couponCode, onlineSavings, freeShippingPromo]
   );
 
   const itemCount = getTotalItems();

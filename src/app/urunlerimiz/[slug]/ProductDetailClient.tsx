@@ -11,6 +11,9 @@ import { useMetaViewContent } from '@/hooks/useMetaViewContent';
 import { getProductPromoBadge } from '@/lib/products/product-promo-badge';
 import { getRetailUnitPrice } from '@/lib/products/retail-unit-price';
 import { isSingleJarProduct, SINGLE_JAR_HINT } from '@/lib/cart/minimum-jars';
+import { useFreeShippingPromoActive } from '@/contexts/FreeShippingPromoContext';
+import { FREE_SHIPPING_PROMO_SINGLE_JAR_HINT } from '@/lib/shipping/free-shipping-promo';
+import FreeShippingPromoBadge from '@/components/urunlerimiz/FreeShippingPromoBadge';
 import { productHasPromoSeal } from '@/components/urunlerimiz/PromoSeal';
 import { parseProductDescriptionSections } from '@/lib/products/parse-product-description-sections';
 import ProductWhatsappInquiry from '@/components/whatsapp/ProductWhatsappInquiry';
@@ -31,6 +34,7 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
   const { addItem } = useCart();
   const { buyNow, pendingProductId } = useBuyNow();
   const { triggerAnimation } = useFlyToCart();
+  const promoActive = useFreeShippingPromoActive();
   const [quantity, setQuantity] = useState(1);
 
   useMetaViewContent(
@@ -181,9 +185,10 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
                     {unitPrice.label}: {formatPrice(unitPrice.amount)} TL
                   </p>
                 )}
+                <FreeShippingPromoBadge product={product} className="mt-2" />
                 {isSingleJarProduct(product) && (
                   <p className="mt-2 text-sm font-medium leading-snug text-[#35452E] md:text-base">
-                    {SINGLE_JAR_HINT}
+                    {promoActive ? FREE_SHIPPING_PROMO_SINGLE_JAR_HINT : SINGLE_JAR_HINT}
                   </p>
                 )}
               </div>

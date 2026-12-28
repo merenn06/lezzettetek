@@ -3,6 +3,7 @@
 import { useMemo } from 'react';
 import { calculateOnlinePaymentDiscountAmount } from '@/lib/payment/online-discount-math';
 import { formatTurkishLira } from '@/lib/format/currency';
+import { useFreeShippingPromoActive } from '@/contexts/FreeShippingPromoContext';
 import { useOnlinePaymentDiscountConfig } from '@/components/payment/OnlinePaymentDiscountNotice';
 
 type ProductDetailOnlinePaymentAdvantageProps = {
@@ -17,6 +18,7 @@ export default function ProductDetailOnlinePaymentAdvantage({
 }: ProductDetailOnlinePaymentAdvantageProps) {
   const { active, marketingLine, previewMode, maxAmount, percent, minCartAmount } =
     useOnlinePaymentDiscountConfig();
+  const promoActive = useFreeShippingPromoActive();
 
   const savings = useMemo(() => {
     if (!active || percent <= 0 || lineSubtotal <= 0) return 0;
@@ -53,7 +55,7 @@ export default function ProductDetailOnlinePaymentAdvantage({
       <p className="mt-1 text-sm text-[#242424]/90" aria-live="polite">
         Ürün tutarı için online kartla ödeyerek{' '}
         <span className="retail-discount">{formatTurkishLira(savings)}</span> tasarruf
-        edin. Kargo ücreti ödeme adımında hesaplanır.
+        edin. {promoActive ? 'Kargo ücretsiz.' : 'Kargo ücreti ödeme adımında hesaplanır.'}
       </p>
     </div>
   );

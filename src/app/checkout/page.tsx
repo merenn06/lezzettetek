@@ -2,9 +2,11 @@
 
 import { useState, FormEvent, useEffect, useMemo, useRef } from 'react';
 import { useCart } from '@/contexts/CartContext';
+import { useFreeShippingPromoActive } from '@/contexts/FreeShippingPromoContext';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { COUPON_CODE, normalizeCoupon } from '@/lib/coupons';
+import { resolveFreeShippingPromoCart } from '@/lib/shipping/free-shipping-promo';
 import { computeOrderTotals } from '@/lib/shipping/order-totals';
 import { META_EVENT_NAMES } from '@/lib/meta/constants';
 import { buildMetaEventId } from '@/lib/meta/eventId';
@@ -203,6 +205,12 @@ export default function CheckoutPage() {
     percent: onlinePromoPercent,
   } = useOnlinePaymentDiscountConfig();
   const onlineDiscountParams = useOnlinePaymentDiscountParams();
+  const promoActive = useFreeShippingPromoActive();
+  const { applies: freeShippingPromo } = resolveFreeShippingPromoCart({
+    promoActive,
+    lines: checkoutItems,
+    boxes: checkoutBoxes,
+  });
   const orderTotals = computeOrderTotals({
     productSubtotal: subtotal,
     couponCode: appliedCoupon,
@@ -215,6 +223,7 @@ export default function CheckoutPage() {
           ? 'kapida'
           : null,
     onlinePaymentDiscount: isIyzicoPayment ? onlineDiscountParams : null,
+    freeShippingPromo,
   });
   const shipping = orderTotals.shippingFee;
   const discountAmount = orderTotals.discountAmount;

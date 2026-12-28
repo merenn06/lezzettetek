@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { isFreeShippingEligible } from '@/lib/shipping';
 import { clearBuyNowSession } from '@/lib/cart/buy-now-session';
 import JarMinimumProgress from '@/components/cart/JarMinimumProgress';
 import type { JarMinimumState } from '@/lib/cart/minimum-jars';
@@ -9,7 +8,7 @@ import type { JarMinimumState } from '@/lib/cart/minimum-jars';
 type CartMobileCheckoutBarProps = {
   grandTotal: number;
   formatPrice: (n: number) => string;
-  productSubtotal: number;
+  freeShipping: boolean;
   jarState: JarMinimumState;
   visible: boolean;
 };
@@ -17,13 +16,11 @@ type CartMobileCheckoutBarProps = {
 export default function CartMobileCheckoutBar({
   grandTotal,
   formatPrice,
-  productSubtotal,
+  freeShipping,
   jarState,
   visible,
 }: CartMobileCheckoutBarProps) {
   if (!visible) return null;
-
-  const freeShipping = isFreeShippingEligible(productSubtotal);
 
   return (
     <div

@@ -20,6 +20,8 @@ export type ComputeOrderTotalsInput = {
   onlinePaymentDiscountPercent?: number;
   /** Sipariş snapshot; iyzico yeniden hesaplamada kullanılır */
   onlinePaymentDiscountAmountOverride?: number | null;
+  /** Kampanya bu sepette geçerliyse kargo 0 (bkz. resolveFreeShippingPromoCart) */
+  freeShippingPromo?: boolean;
 };
 
 export type OrderTotals = {
@@ -87,7 +89,7 @@ export function computeOrderTotals(input: ComputeOrderTotalsInput): OrderTotals 
   const safeSubtotal = Math.max(0, roundCurrency(productSubtotal));
   const productCoupon = calculateCouponDiscount(safeSubtotal, couponCode);
   const shippingEligibleSubtotal = productCoupon.totalAfterDiscount;
-  const shippingFee = calculateShipping(shippingEligibleSubtotal);
+  const shippingFee = input.freeShippingPromo ? 0 : calculateShipping(shippingEligibleSubtotal);
   const codFee = calculateCodFee(isCod);
 
   const onlineParams = resolveOnlineDiscountInput(input);

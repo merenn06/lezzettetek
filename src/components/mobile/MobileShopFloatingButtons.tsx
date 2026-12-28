@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { ShoppingBag } from 'lucide-react';
 import { useCart } from '@/contexts/CartContext';
+import { useCartFreeShippingPromo } from '@/contexts/FreeShippingPromoContext';
 import { useSiteChrome } from '@/contexts/SiteChromeContext';
 import WhatsAppSupportLink from '@/components/whatsapp/WhatsAppSupportLink';
 import { buildWhatsappCartMessage } from '@/lib/whatsapp/cart-message';
@@ -23,6 +24,7 @@ export default function MobileShopFloatingButtons() {
     useCart();
   const { mobileNavOpen, authModalOpen, modalSuppressCount } = useSiteChrome();
   const onlineDiscount = useOnlinePaymentDiscountParams();
+  const { applies: freeShippingPromo } = useCartFreeShippingPromo();
 
   const [scrollFaded, setScrollFaded] = useState(false);
 
@@ -30,8 +32,8 @@ export default function MobileShopFloatingButtons() {
   const subtotal = getTotalPrice();
 
   const { baseline } = useMemo(
-    () => buildCartOrderTotals(subtotal, onlineDiscount, null),
-    [subtotal, onlineDiscount]
+    () => buildCartOrderTotals(subtotal, onlineDiscount, null, freeShippingPromo),
+    [subtotal, onlineDiscount, freeShippingPromo]
   );
 
   const whatsappMessage = useMemo(() => {
@@ -48,8 +50,9 @@ export default function MobileShopFloatingButtons() {
       customBoxes,
       couponCode: null,
       onlinePaymentSavingsHint: onlineSavings > 0.005 ? onlineSavings : undefined,
+      freeShippingPromo,
     });
-  }, [items, customBoxes, subtotal, onlineDiscount]);
+  }, [items, customBoxes, subtotal, onlineDiscount, freeShippingPromo]);
 
   useEffect(() => {
     let idleTimer: ReturnType<typeof setTimeout> | null = null;

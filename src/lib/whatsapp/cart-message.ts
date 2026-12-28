@@ -13,6 +13,8 @@ export type BuildWhatsappCartMessageInput = {
   couponCode?: string | null;
   /** Sitede online ödeme ile kazanılabilecek tutar — bilgi amaçlı, toplama yansımaz */
   onlinePaymentSavingsHint?: number;
+  /** Kampanya bu sepette kargoyu sıfırlıyor mu? */
+  freeShippingPromo?: boolean;
 };
 
 function formatTry(amount: number): string {
@@ -35,6 +37,7 @@ export function buildWhatsappCartMessage(input: BuildWhatsappCartMessageInput): 
     couponCode: input.couponCode,
     paymentMethod: null,
     onlinePaymentDiscountPercent: 0,
+    freeShippingPromo: input.freeShippingPromo,
   });
 
   const lines: string[] = ['Merhaba, siparişim için destek istiyorum.', ''];

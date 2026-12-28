@@ -1,7 +1,9 @@
 'use client';
 
 import { useOnlinePaymentDiscountConfig } from '@/components/payment/OnlinePaymentDiscountNotice';
+import { useFreeShippingPromoActive } from '@/contexts/FreeShippingPromoContext';
 import { FREE_SHIPPING_THRESHOLD } from '@/lib/shipping';
+import { FREE_SHIPPING_PROMO_LABEL } from '@/lib/shipping/free-shipping-promo';
 
 const freeShippingStripLabel = `${FREE_SHIPPING_THRESHOLD.toLocaleString('tr-TR', {
   minimumFractionDigits: 0,
@@ -21,6 +23,8 @@ type StoreAdvantageStripProps = {
 
 export default function StoreAdvantageStrip({ shipLabel }: StoreAdvantageStripProps = {}) {
   const { active, marketingLine } = useOnlinePaymentDiscountConfig();
+  const promoActive = useFreeShippingPromoActive();
+  const shipText = shipLabel ?? (promoActive ? FREE_SHIPPING_PROMO_LABEL : freeShippingStripLabel);
 
   return (
     <div className="border-b border-[#E8E2D8]/50 bg-white">
@@ -40,7 +44,7 @@ export default function StoreAdvantageStrip({ shipLabel }: StoreAdvantageStripPr
         {BASE_ITEMS.slice(1).map((item) => (
           <li key={item.id} className="flex items-center gap-2 whitespace-nowrap">
             <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#35452E]" aria-hidden />
-            {item.id === 'ship' && shipLabel ? shipLabel : item.label}
+            {item.id === 'ship' ? shipText : item.label}
           </li>
         ))}
       </ul>

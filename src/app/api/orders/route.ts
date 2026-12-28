@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   createOrderWithItems,
+  orderQualifiesForFreeShippingPromo,
   resolveOrderItemsFromDatabase,
   type CreateOrderInput,
 } from "@/lib/orders";
@@ -265,12 +266,19 @@ export async function POST(req: Request) {
       payment_method,
       onlineSettings
     );
+    // Kargo istemciden alınmaz; kampanya sunucu saatiyle ve veritabanındaki ürünlerle belirlenir.
+    const freeShippingPromo = orderQualifiesForFreeShippingPromo(
+      mappedItems,
+      resolvedBoxes,
+      new Date()
+    );
     const previewTotals = computeOrderTotals({
       productSubtotal: subtotal,
       couponCode,
       isCod: isCOD,
       paymentMethod: payment_method,
       onlinePaymentDiscount: onlineDiscount,
+      freeShippingPromo,
     });
     const totalPrice = previewTotals.total;
     const financialSummary = buildOrderFinancialSummaryFromTotals(previewTotals, subtotal);
@@ -301,6 +309,7 @@ export async function POST(req: Request) {
     const { orderId, createdAt, totalPrice: createdTotalPrice } =
       await createOrderWithItems(orderData, mappedItems, resolvedBoxes, linkedUserId, {
         onlinePaymentDiscountSettings: onlineSettings,
+        freeShippingPromo,
       });
 
     const clientEventSourceUrl =
