@@ -86,9 +86,9 @@ describe('retail unit price', () => {
   ];
 
   for (const [slug, price, expected, pieceCountLabel] of slugCases) {
-    it(`${slug}: ${price} TL → Adet başı ${expected} TL (${pieceCountLabel})`, () => {
+    it(`${slug}: ${price} TL → Adet fiyatı ${expected} TL (${pieceCountLabel})`, () => {
       const unit = getRetailUnitPrice({ slug, name: 'Farklı İsim', price });
-      assert.equal(unit?.label, 'Adet başı');
+      assert.equal(unit?.label, 'Adet fiyatı');
       assert.equal(format(unit!.amount), expected);
       assert.equal(unit?.pieceCountLabel, pieceCountLabel);
     });

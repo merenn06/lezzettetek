@@ -1,4 +1,4 @@
-export type RetailUnitPriceLabel = 'Adet fiyatı' | 'Adet başı';
+export type RetailUnitPriceLabel = 'Adet fiyatı';
 
 export type RetailUnitPrice = {
   label: RetailUnitPriceLabel;
@@ -108,7 +108,7 @@ export function getRetailUnitPrice(product: UnitPriceProduct): RetailUnitPrice |
   const slugConfig = slug ? SLUG_PIECE_CONFIG[slug] : undefined;
   if (slugConfig) {
     return {
-      label: 'Adet başı',
+      label: 'Adet fiyatı',
       amount: price / slugConfig.divisor,
       pieceCountLabel: slugConfig.pieceCountLabel,
     };
