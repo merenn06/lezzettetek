@@ -21,13 +21,61 @@ type SlugPieceConfig = {
 const SLUG_PIECE_CONFIG: Record<string, SlugPieceConfig> = {
   'urun-ithal-enginar': { divisor: 7, pieceCountLabel: '7 adet' },
   'urun-kucuk-enginar-ithal': { divisor: 6, pieceCountLabel: '6 adet' },
+  'urun-besli-enginar': { divisor: 5, pieceCountLabel: '5 adet' },
+  'urun-tek-enginar': { divisor: 4, pieceCountLabel: '4 adet' },
   dogranmis_enginar: { divisor: 7, pieceCountLabel: '7 adet' },
+  'urun-tekli-kucuk-baklali-enginar': { divisor: 3, pieceCountLabel: '3 adet' },
   'urun-tekli-buyuk-baklali-enginar': { divisor: 4, pieceCountLabel: '4 adet' },
   'urun-buyuk-sapli-kalp': { divisor: 8, pieceCountLabel: '7-8 adet' },
   'byk-sapsz-enginar-kalbi': { divisor: 14, pieceCountLabel: '13-14 adet' },
   'urun-sapsiz-kalp': { divisor: 11, pieceCountLabel: '10-11 adet' },
   'urun-dogranmis-kereviz': { divisor: 6, pieceCountLabel: '6 adet' },
 };
+
+const SLUG_VOLUME_CC: Record<string, string> = {
+  'urun-enginar-damitma-suyu-1lt': '1000cc',
+  'urun-kapya-biberli-domates-salcasi': '660cc',
+  'urun-tekli-misir': '425cc',
+  'urun-borulce': '660cc',
+  'urun-kabak-puresi': '425cc',
+  'urun-tekli-bamya-tursusu': '660cc',
+  'urun-tekli-sarimsak-tursusu': '425cc',
+  'urun-tekli-karisik-tursu': '660cc',
+  'urun-tekli-ceyhan-aci-biber-tursusu': '660cc',
+  'urun-tekli-kornison-tursusu': '660cc',
+  'urun-tekli-jalapeno-tursusu': '425cc',
+  'urun-tekli-pancar-tursusu': '660cc',
+  'urun-uzum-pekmezi': '660cc',
+  'urun-teklibakla': '425cc',
+  'tekli-enginar-salatasi': '425cc',
+  'urun-tekli-enginar-kalbi-salatasi': '425cc',
+};
+
+/** Ürün açıklamasındaki veya slug haritasındaki kavanoz hacmini (örn. "1000cc") döndürür. */
+export function getRetailProductVolumeLabel(product: {
+  slug?: string | null;
+  description?: string | null;
+}): string | null {
+  const slug = product.slug?.trim();
+  if (slug && SLUG_VOLUME_CC[slug]) return SLUG_VOLUME_CC[slug];
+  const description = product.description ?? '';
+  const match = description.match(/(\d+)\s*cc\b/iu);
+  return match ? `${match[1]}cc` : null;
+}
+
+/** Enginar kavanozlarında (taze enginar ve enginar suyu hariç) menşei Aydın gösterilir. */
+export function getRetailProductOrigin(product: {
+  name?: string | null;
+  slug?: string | null;
+  origin?: string | null;
+}): string | null {
+  const explicit = product.origin?.trim();
+  if (explicit) return explicit;
+  const text = `${product.name ?? ''} ${product.slug ?? ''}`;
+  if (!/enginar/iu.test(text)) return null;
+  if (/taze[\s_-]*enginar|dam[ıi]t/iu.test(text)) return null;
+  return 'Aydın';
+}
 
 function normalize(value: string): string {
   return value.replace(/\s+/g, ' ').trim();

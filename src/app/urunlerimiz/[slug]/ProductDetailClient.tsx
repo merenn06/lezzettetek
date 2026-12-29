@@ -9,7 +9,7 @@ import { useFlyToCart } from '@/contexts/FlyToCartContext';
 import ProductReviews from '@/components/ProductReviews';
 import { useMetaViewContent } from '@/hooks/useMetaViewContent';
 import { getProductPromoBadge } from '@/lib/products/product-promo-badge';
-import { getRetailUnitPrice } from '@/lib/products/retail-unit-price';
+import { getRetailProductOrigin, getRetailUnitPrice } from '@/lib/products/retail-unit-price';
 import { isSingleJarProduct } from '@/lib/cart/minimum-jars';
 import { useFreeShippingPromoActive } from '@/contexts/FreeShippingPromoContext';
 import { FREE_SHIPPING_PROMO_SINGLE_JAR_HINT } from '@/lib/shipping/free-shipping-promo';
@@ -64,6 +64,7 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
   const hasDiscount = hasPrice && compareAt != null && compareAt > product.price;
   const promoBadge = getProductPromoBadge(product);
   const unitPrice = getRetailUnitPrice(product);
+  const originLabel = getRetailProductOrigin(product);
 
   const lineSubtotal = hasPrice ? product.price * quantity : 0;
 
@@ -160,8 +161,8 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
               </p>
             )}
 
-            {product.origin?.trim() && (
-              <p className="mt-2 text-base text-[#242424]/85">Menşei: {product.origin.trim()}</p>
+            {originLabel && (
+              <p className="mt-2 text-base text-[#242424]/85">Menşei: {originLabel}</p>
             )}
 
             {promoBadge && (

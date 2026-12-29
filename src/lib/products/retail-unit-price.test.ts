@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { getRetailUnitPrice } from './retail-unit-price';
+import { getRetailProductOrigin, getRetailUnitPrice } from './retail-unit-price';
 
 function format(amount: number): string {
   return amount.toLocaleString('tr-TR', {
@@ -78,7 +78,10 @@ describe('retail unit price', () => {
   const slugCases: Array<[string, number, string, string]> = [
     ['urun-ithal-enginar', 395, '56,43', '7 adet'],
     ['urun-kucuk-enginar-ithal', 345, '57,50', '6 adet'],
+    ['urun-besli-enginar', 295, '59,00', '5 adet'],
+    ['urun-tek-enginar', 260, '65,00', '4 adet'],
     ['dogranmis_enginar', 280, '40,00', '7 adet'],
+    ['urun-tekli-kucuk-baklali-enginar', 270, '90,00', '3 adet'],
     ['urun-tekli-buyuk-baklali-enginar', 445, '111,25', '4 adet'],
     ['urun-buyuk-sapli-kalp', 545, '68,13', '7-8 adet'],
     ['byk-sapsz-enginar-kalbi', 745, '53,21', '13-14 adet'],
@@ -94,4 +97,11 @@ describe('retail unit price', () => {
       assert.equal(unit?.pieceCountLabel, pieceCountLabel);
     });
   }
+
+  it('enginar kavanozlarında menşei Aydın döner, taze enginar ve diğer ürünlerde dönmez', () => {
+    assert.equal(getRetailProductOrigin({ slug: 'urun-besli-enginar', name: "5'li Enginar" }), 'Aydın');
+    assert.equal(getRetailProductOrigin({ slug: 'urun-20-taze-enginar', name: '20 Adet Taze Enginar' }), null);
+    assert.equal(getRetailProductOrigin({ slug: 'urun-enginar-damitma-suyu-1lt', name: 'Damıtılmış Enginar Suyu' }), null);
+    assert.equal(getRetailProductOrigin({ slug: 'urun-bezelye', name: 'Bezelye' }), null);
+  });
 });

@@ -22,8 +22,10 @@ type ProductSort = 'default' | 'name-asc' | 'name-desc' | 'price-asc' | 'price-d
 
 const ADVANTAGE_PACK_SLUGS = [
   'urun-20-taze-enginar',
-  'urun-30-taze-enginar',
   'urun-50-taze-enginar',
+  'urun-25-adet-yerli-enginar',
+  'urun-50-adet-yerli-enginar',
+  'urun-30-taze-enginar',
   'urun-100-taze-enginar',
   'soslu-enginar',
   '9-kavanoz-lezzet-paketi',
@@ -42,7 +44,7 @@ const jarGridClass =
   'grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-5 md:grid-cols-3 md:gap-y-12 xl:grid-cols-4';
 
 const advantageGridClass =
-  'mt-5 grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-5 md:grid-cols-3 xl:mt-6 xl:grid-cols-3 xl:gap-x-5 xl:gap-y-12';
+  'mt-5 grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-5 md:grid-cols-3 lg:grid-cols-4 xl:mt-6 xl:gap-x-5 xl:gap-y-12';
 
 type UrunlerimizClientProps = {
   initialProducts: Product[];

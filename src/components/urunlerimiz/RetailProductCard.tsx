@@ -3,12 +3,16 @@
 import Link from 'next/link';
 import type { Product } from '@/types/product';
 import { getProductPromoBadge } from '@/lib/products/product-promo-badge';
-import { getRetailUnitPrice } from '@/lib/products/retail-unit-price';
+import { getProductCity } from '@/lib/products/product-city';
+import { getRightRibbonLabel } from '@/lib/products/wood-fired-product';
+import { getRetailUnitPrice, getRetailProductVolumeLabel } from '@/lib/products/retail-unit-price';
 import { isSingleJarProduct } from '@/lib/cart/minimum-jars';
 import { useFreeShippingPromoActive } from '@/contexts/FreeShippingPromoContext';
 import { FREE_SHIPPING_PROMO_SINGLE_JAR_HINT } from '@/lib/shipping/free-shipping-promo';
 import FreeShippingPromoBadge from '@/components/urunlerimiz/FreeShippingPromoBadge';
 import ProductImageSlider from '@/components/ProductImageSlider';
+import CityRibbon from '@/components/urunlerimiz/CityRibbon';
+import WoodFiredRibbon from '@/components/urunlerimiz/WoodFiredRibbon';
 import PromoSeal, { productHasPromoSeal } from '@/components/urunlerimiz/PromoSeal';
 import BuyNowButton from '@/components/cart/BuyNowButton';
 import { useBuyNow } from '@/hooks/useBuyNow';
@@ -37,6 +41,12 @@ export default function RetailProductCard(props: RetailProductCardProps) {
   const promoBadge = !isWholesale ? getProductPromoBadge(product) : null;
   const promoSeal = !isWholesale && productHasPromoSeal(product);
   const unitPrice = !isWholesale ? getRetailUnitPrice(product) : null;
+  const volumeLabel = !isWholesale ? getRetailProductVolumeLabel(product) : null;
+  const pieceAndVolumeLabel = [unitPrice?.pieceCountLabel, volumeLabel].filter(Boolean).join(' ');
+  // Sol üstteki kampanya rozetiyle çakışmasın
+  const city = !isWholesale && !promoBadge ? getProductCity(product) : null;
+  // Sağ üstteki promosyon damgasıyla çakışmasın
+  const rightRibbonLabel = !isWholesale && !promoSeal ? getRightRibbonLabel(product) : null;
   const hasPrice = !isWholesale && typeof product.price === 'number';
   const compareAt =
     !isWholesale && typeof product.compare_at_price === 'number' ? product.compare_at_price : null;
@@ -45,30 +55,34 @@ export default function RetailProductCard(props: RetailProductCardProps) {
 
   return (
     <article className="group flex h-full flex-col bg-white">
-      <div className="relative aspect-square w-full overflow-hidden bg-white">
-        <Link
-          href={detailHref}
-          className="absolute inset-0 flex items-center justify-center p-2 md:p-3"
-        >
-          {promoSeal && <PromoSeal />}
-          {promoBadge && (
-            <span className="absolute left-0 top-2 z-10 rounded-r-full bg-[#B59A62] px-2.5 py-0.5 text-[10px] font-semibold tracking-wide text-white md:text-[11px]">
-              {promoBadge.label}
-            </span>
-          )}
-          {product.image_url || product.image_url_2 ? (
-            <ProductImageSlider
-              images={[product.image_url, product.image_url_2]}
-              alt={product.name}
-              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-              className="h-full w-full"
-              imageClassName="object-contain transition-transform duration-300 group-hover:scale-[1.02]"
-              priority={props.priority === true}
-            />
-          ) : (
-            <span className="text-sm text-[#242424]/35">Görsel yok</span>
-          )}
-        </Link>
+      <div className="relative w-full [container-type:inline-size]">
+        <div className="relative aspect-square w-full overflow-hidden bg-white">
+          <Link
+            href={detailHref}
+            className="absolute inset-0 flex items-center justify-center p-2 md:p-3"
+          >
+            {promoSeal && <PromoSeal />}
+            {promoBadge && (
+              <span className="absolute left-0 top-2 z-10 rounded-r-full bg-[#B59A62] px-2.5 py-0.5 text-[10px] font-semibold tracking-wide text-white md:text-[11px]">
+                {promoBadge.label}
+              </span>
+            )}
+            {product.image_url || product.image_url_2 ? (
+              <ProductImageSlider
+                images={[product.image_url, product.image_url_2]}
+                alt={product.name}
+                sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+                className="h-full w-full"
+                imageClassName="object-contain transition-transform duration-300 group-hover:scale-[1.02]"
+                priority={props.priority === true}
+              />
+            ) : (
+              <span className="text-sm text-[#242424]/35">Görsel yok</span>
+            )}
+          </Link>
+        </div>
+        {city && <CityRibbon city={city} />}
+        {rightRibbonLabel && <WoodFiredRibbon label={rightRibbonLabel} />}
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col pt-3 pb-1 md:pt-4">
@@ -82,11 +96,6 @@ export default function RetailProductCard(props: RetailProductCardProps) {
             <p className={`retail-amount text-xl tracking-tight md:text-2xl ${hasDiscount ? 'mt-1' : ''}`}>
               {props.formatPrice(product.price)} ₺
             </p>
-            {unitPrice && (
-              <p className="retail-amount mt-0.5 w-full text-[13px] leading-snug md:text-sm">
-                {unitPrice.label}: {props.formatPrice(unitPrice.amount)} TL
-              </p>
-            )}
             <FreeShippingPromoBadge product={product} className="mt-1.5" />
           </div>
         )}
@@ -99,12 +108,17 @@ export default function RetailProductCard(props: RetailProductCardProps) {
           href={detailHref}
           className={`block min-h-[3.6rem] flex-1 ${hasPrice ? 'mt-1.5' : 'mt-1.5 md:mt-0'}`}
         >
-          <h3 className="retail-product-name line-clamp-3 text-base leading-snug transition-colors group-hover:text-[#35452E]">
+          <h3 className="retail-product-name line-clamp-3 text-lg font-bold leading-snug transition-colors group-hover:text-[#35452E] md:text-xl">
             {product.name}
           </h3>
-          {unitPrice?.pieceCountLabel && (
+          {!isWholesale && unitPrice && (
+            <p className="retail-amount mt-1 w-full text-[13px] leading-snug md:text-sm">
+              {unitPrice.label}: {props.formatPrice(unitPrice.amount)} TL
+            </p>
+          )}
+          {pieceAndVolumeLabel && (
             <p className="mt-0.5 text-[13px] font-medium text-[#242424]/75 md:text-sm">
-              {unitPrice.pieceCountLabel}
+              {pieceAndVolumeLabel}
             </p>
           )}
         </Link>
