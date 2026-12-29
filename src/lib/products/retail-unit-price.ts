@@ -1,14 +1,31 @@
-export type RetailUnitPriceLabel = 'Adet fiyatı' | 'Birim fiyat';
+export type RetailUnitPriceLabel = 'Adet fiyatı' | 'Adet başı';
 
 export type RetailUnitPrice = {
   label: RetailUnitPriceLabel;
   amount: number;
+  pieceCountLabel?: string;
 };
 
 type UnitPriceProduct = {
+  slug?: string | null;
   name: string;
   description?: string | null;
   price: number;
+};
+
+type SlugPieceConfig = {
+  divisor: number;
+  pieceCountLabel: string;
+};
+
+const SLUG_PIECE_CONFIG: Record<string, SlugPieceConfig> = {
+  'urun-ithal-enginar': { divisor: 7, pieceCountLabel: '7 adet' },
+  'urun-kucuk-enginar-ithal': { divisor: 6, pieceCountLabel: '6 adet' },
+  dogranmis_enginar: { divisor: 7, pieceCountLabel: '7 adet' },
+  'urun-tekli-buyuk-baklali-enginar': { divisor: 4, pieceCountLabel: '4 adet' },
+  'urun-buyuk-sapli-kalp': { divisor: 8, pieceCountLabel: '7-8 adet' },
+  'byk-sapsz-enginar-kalbi': { divisor: 14, pieceCountLabel: '13-14 adet' },
+  'urun-sapsiz-kalp': { divisor: 11, pieceCountLabel: '10-11 adet' },
 };
 
 function normalize(value: string): string {
@@ -87,6 +104,16 @@ export function getRetailUnitPrice(product: UnitPriceProduct): RetailUnitPrice |
   const price = Number(product.price);
   if (!Number.isFinite(price) || price < 0) return null;
 
+  const slug = product.slug?.trim();
+  const slugConfig = slug ? SLUG_PIECE_CONFIG[slug] : undefined;
+  if (slugConfig) {
+    return {
+      label: 'Adet başı',
+      amount: price / slugConfig.divisor,
+      pieceCountLabel: slugConfig.pieceCountLabel,
+    };
+  }
+
   const name = normalize(product.name || '');
   const description = normalize(product.description || '');
   const freshCount = freshArtichokeCount(name, description);
@@ -103,6 +130,5 @@ export function getRetailUnitPrice(product: UnitPriceProduct): RetailUnitPrice |
     }
   }
 
-  if (jars <= 0) return null;
-  return { label: 'Birim fiyat', amount: price / jars };
+  return null;
 }

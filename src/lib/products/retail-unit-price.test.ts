@@ -42,44 +42,27 @@ describe('retail unit price', () => {
     assert.equal(format(unit!.amount), '59,75');
   });
 
-  it('tane sayısı olmayan pakette kavanoz başına birim fiyat verir', () => {
-    const unit = getRetailUnitPrice({
-      name: '4 Adet Bezelye',
-      description: 'İçindekiler: Bezelye',
-      price: 995,
-    });
-    assert.equal(unit?.label, 'Birim fiyat');
-    assert.equal(format(unit!.amount), '248,75');
-  });
-
-  it('enginar salatasında kavanoz başına birim fiyat verir', () => {
-    const unit = getRetailUnitPrice({
-      name: '4 Adet Tek Lezzet Enginar Salatası - 4 AL 3 ÖDE!',
-      description: 'İçindekiler: Enginar, Zeytinyağı Net Ağırlık:370 gram',
-      price: 1195,
-    });
-    assert.equal(unit?.label, 'Birim fiyat');
-    assert.equal(format(unit!.amount), '298,75');
-  });
-
-  it('yaklaşık adet yazan yemeklik enginarda tahmin yapmaz', () => {
-    const unit = getRetailUnitPrice({
-      name: '3 Adet Tek Lezzet Yemeklik Enginar',
-      description: 'Adet (yaklaşık): 6-7 Kavanoz Hacmi: 660 cc',
-      price: 895,
-    });
-    assert.equal(unit?.label, 'Birim fiyat');
-    assert.equal(format(unit!.amount), '298,33');
-  });
-
-  it('9 kavanoz paketini toplam kavanoz sayısına böler', () => {
-    const unit = getRetailUnitPrice({
-      name: 'Tek Lezzet 9 Kavanoz Lezzet Paketi',
-      description: 'PAKET İÇERİĞİ:\n\n• 1 Adet Bamya Konservesi – 660 cc\n\nToplam 9 kavanoz.',
-      price: 2500,
-    });
-    assert.equal(unit?.label, 'Birim fiyat');
-    assert.equal(format(unit!.amount), '277,78');
+  it('adet bilgisi olmayan ürünlerde birim fiyat göstermez', () => {
+    assert.equal(
+      getRetailUnitPrice({ name: '4 Adet Bezelye', description: 'İçindekiler: Bezelye', price: 995 }),
+      null
+    );
+    assert.equal(
+      getRetailUnitPrice({
+        name: '4 Adet Tek Lezzet Enginar Salatası - 4 AL 3 ÖDE!',
+        description: 'İçindekiler: Enginar, Zeytinyağı Net Ağırlık:370 gram',
+        price: 1195,
+      }),
+      null
+    );
+    assert.equal(
+      getRetailUnitPrice({
+        name: '3 Adet Tek Lezzet Yemeklik Enginar',
+        description: 'Adet (yaklaşık): 6-7 Kavanoz Hacmi: 660 cc',
+        price: 895,
+      }),
+      null
+    );
   });
 
   it('baklalı enginarda kavanoz başına yazılı kesin adedi kullanır', () => {
@@ -91,4 +74,23 @@ describe('retail unit price', () => {
     assert.equal(unit?.label, 'Adet fiyatı');
     assert.equal(format(unit!.amount), '155,00');
   });
+
+  const slugCases: Array<[string, number, string, string]> = [
+    ['urun-ithal-enginar', 395, '56,43', '7 adet'],
+    ['urun-kucuk-enginar-ithal', 345, '57,50', '6 adet'],
+    ['dogranmis_enginar', 280, '40,00', '7 adet'],
+    ['urun-tekli-buyuk-baklali-enginar', 445, '111,25', '4 adet'],
+    ['urun-buyuk-sapli-kalp', 545, '68,13', '7-8 adet'],
+    ['byk-sapsz-enginar-kalbi', 745, '53,21', '13-14 adet'],
+    ['urun-sapsiz-kalp', 495, '45,00', '10-11 adet'],
+  ];
+
+  for (const [slug, price, expected, pieceCountLabel] of slugCases) {
+    it(`${slug}: ${price} TL → Adet başı ${expected} TL (${pieceCountLabel})`, () => {
+      const unit = getRetailUnitPrice({ slug, name: 'Farklı İsim', price });
+      assert.equal(unit?.label, 'Adet başı');
+      assert.equal(format(unit!.amount), expected);
+      assert.equal(unit?.pieceCountLabel, pieceCountLabel);
+    });
+  }
 });

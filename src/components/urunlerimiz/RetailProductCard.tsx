@@ -102,6 +102,11 @@ export default function RetailProductCard(props: RetailProductCardProps) {
           <h3 className="retail-product-name line-clamp-3 text-base leading-snug transition-colors group-hover:text-[#35452E]">
             {product.name}
           </h3>
+          {unitPrice?.pieceCountLabel && (
+            <p className="mt-0.5 text-[13px] font-medium text-[#242424]/75 md:text-sm">
+              {unitPrice.pieceCountLabel}
+            </p>
+          )}
         </Link>
 
         {isWholesale ? (

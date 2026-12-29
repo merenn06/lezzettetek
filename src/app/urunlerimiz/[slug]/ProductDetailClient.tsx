@@ -154,6 +154,12 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
               {product.name}
             </h1>
 
+            {unitPrice?.pieceCountLabel && (
+              <p className="mt-1 text-base font-medium text-[#242424]/75">
+                {unitPrice.pieceCountLabel}
+              </p>
+            )}
+
             {product.origin?.trim() && (
               <p className="mt-2 text-base text-[#242424]/85">Menşei: {product.origin.trim()}</p>
             )}
