@@ -77,13 +77,13 @@ describe('ödeme yöntemleri — aynı müşteri kargosu', () => {
     it(`${m}: 200 TL kargo, toplam 1700`, () => {
       const t = totals(subtotal, m, cod);
       assert.equal(t.shippingFee, 200);
-      assert.equal(t.total, 1700);
+      assert.equal(t.total, m === 'kapida' ? 1775 : 1700);
     });
   }
 
   it('kapıda nakit vs kart aynı toplam (tahsilat tipi kargoyu değiştirmez)', () => {
     const card = totals(995, 'kapida', true);
-    assert.equal(card.total, 1195);
+    assert.equal(card.total, 1270);
     assert.equal(card.shippingFee, 200);
   });
 });

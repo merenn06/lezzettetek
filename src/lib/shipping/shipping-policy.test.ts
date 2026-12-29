@@ -74,7 +74,7 @@ describe('payment methods share shipping (online teşvik kapalı)', () => {
     const kapida = totalsAt(325, 'kapida');
     for (const t of [iyzico, havale, kapida]) {
       assert.equal(t.shippingFee, BASE_SHIPPING_FEE);
-      assert.equal(t.total, 525);
+      assert.equal(t.total, t === kapida ? 600 : 525);
       assert.equal(t.onlinePaymentDiscountAmount, 0);
     }
   });
@@ -83,7 +83,7 @@ describe('payment methods share shipping (online teşvik kapalı)', () => {
     for (const method of ['iyzico', 'havale', 'kapida'] as const) {
       const t = totalsAt(3000, method);
       assert.equal(t.shippingFee, 0);
-      assert.equal(t.total, 3000);
+      assert.equal(t.total, method === 'kapida' ? 3075 : 3000);
     }
   });
 });
@@ -144,7 +144,7 @@ describe('Yurtiçi kapıda tahsilat (orders.total_price)', () => {
       onlinePaymentDiscountPercent: 0,
     });
     assert.equal(t.shippingFee, 200);
-    assert.equal(t.total, 2264.7);
+    assert.equal(t.total, 2339.7);
   });
 
   it('alt eşik karışık sepet + 200 TL kargo', () => {
@@ -154,7 +154,7 @@ describe('Yurtiçi kapıda tahsilat (orders.total_price)', () => {
       isCod: true,
     });
     assert.equal(t.shippingFee, 200);
-    assert.equal(t.total, 925);
+    assert.equal(t.total, 1000);
   });
 });
 

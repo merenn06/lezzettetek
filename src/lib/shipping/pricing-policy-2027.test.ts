@@ -41,7 +41,7 @@ const totals = (productSubtotal: number, paymentMethod: 'iyzico' | 'kapida' | 'h
 describe('kargo ve indirim politikası tablosu', () => {
   for (const [subtotal, cod, online] of TABLE) {
     it(`${subtotal} TL → kapıda/havale ${cod}, online ${online}`, () => {
-      assert.equal(totals(subtotal, 'kapida').total, cod);
+      assert.equal(totals(subtotal, 'kapida').total, Number((cod + 75).toFixed(2)));
       assert.equal(totals(subtotal, 'havale').total, cod);
       assert.equal(totals(subtotal, 'iyzico').total, online);
 

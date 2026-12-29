@@ -26,6 +26,7 @@ const SLUG_PIECE_CONFIG: Record<string, SlugPieceConfig> = {
   'urun-buyuk-sapli-kalp': { divisor: 8, pieceCountLabel: '7-8 adet' },
   'byk-sapsz-enginar-kalbi': { divisor: 14, pieceCountLabel: '13-14 adet' },
   'urun-sapsiz-kalp': { divisor: 11, pieceCountLabel: '10-11 adet' },
+  'urun-dogranmis-kereviz': { divisor: 6, pieceCountLabel: '6 adet' },
 };
 
 function normalize(value: string): string {

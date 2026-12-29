@@ -87,7 +87,9 @@ export function computeOrderTotals(input: ComputeOrderTotalsInput): OrderTotals 
   const shippingFee =
     snapshotAmount(input.shippingFeeOverride) ??
     (input.freeShippingPromo ? 0 : calculateShipping(subtotal));
-  const codFee = calculateCodFee(isCod);
+  const codFee = calculateCodFee(
+    subtotal > 0 && (isCod || paymentMethod === 'kapida' || paymentMethod === 'cod')
+  );
 
   const basketDiscountAmount =
     snapshotAmount(input.basketDiscountAmountOverride) ?? calculateBasketDiscount(subtotal);

@@ -19,8 +19,8 @@ export function formatFreeShippingAnnouncement(): string {
   return `${formatFreeShippingThresholdLabel()} TL ve Üzeri Kargo Bedava!`;
 }
 
-/** Kapıda ödeme hizmet bedeli (TL). Ürün + kargo dışında ek ücret yok. */
-export const COD_FEE = 0;
+/** Kapıda ödeme hizmet bedeli (TL). */
+export const COD_FEE = 75;
 
 /**
  * Kargo ücreti (indirimler düşülmeden önceki ürün toplamına göre).

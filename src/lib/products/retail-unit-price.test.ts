@@ -83,6 +83,7 @@ describe('retail unit price', () => {
     ['urun-buyuk-sapli-kalp', 545, '68,13', '7-8 adet'],
     ['byk-sapsz-enginar-kalbi', 745, '53,21', '13-14 adet'],
     ['urun-sapsiz-kalp', 495, '45,00', '10-11 adet'],
+    ['urun-dogranmis-kereviz', 295, '49,17', '6 adet'],
   ];
 
   for (const [slug, price, expected, pieceCountLabel] of slugCases) {

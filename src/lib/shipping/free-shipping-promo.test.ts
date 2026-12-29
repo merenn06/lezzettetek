@@ -63,7 +63,7 @@ describe('yılbaşı kargo kampanyası', () => {
     assert.equal(online.shippingFee, 200);
     assert.equal(online.total, 1359.15);
     assert.equal(cod.shippingFee, 200);
-    assert.equal(cod.total, 1395);
+    assert.equal(cod.total, 1470);
   });
 
   it("4'lü salata tek başına", () => {
@@ -73,7 +73,7 @@ describe('yılbaşı kargo kampanyası', () => {
   it('3 × 295 TL kavanoz', () => {
     const { online, cod } = totalsFor([jar(3)], true);
     assert.equal(cod.shippingFee, 0);
-    assert.equal(cod.total, 885);
+    assert.equal(cod.total, 960);
     assert.equal(online.total, 858.45);
   });
 
@@ -93,7 +93,7 @@ describe('yılbaşı kargo kampanyası', () => {
   it('kampanya kapalıyken paket + tekli kavanoz 3.000 TL altıysa kargo öder', () => {
     const { cod } = totalsFor([fresh20, jar(1)], false);
     assert.equal(cod.shippingFee, 200);
-    assert.equal(cod.total, 1690);
+    assert.equal(cod.total, 1765);
   });
 
   it('özel kutudaki kavanozlar sayılır', () => {

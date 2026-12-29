@@ -76,7 +76,7 @@ describe('online payment discount (iyzico)', () => {
     });
     assert.equal(t.onlinePaymentDiscountAmount, 0);
     assert.equal(t.shippingFee, 200);
-    assert.equal(t.total, 2190);
+    assert.equal(t.total, 2265);
   });
 
   it('online ödemeden kapıda ödemeye geçiş indirimi kaldırır', () => {

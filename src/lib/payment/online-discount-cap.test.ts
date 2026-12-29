@@ -99,7 +99,7 @@ describe('boş sepet ve diğer ödeme yöntemleri', () => {
         onlinePaymentDiscount: UNLIMITED_DISCOUNT,
       });
       assert.equal(t.onlinePaymentDiscountAmount, 0);
-      assert.equal(t.total, 4995);
+      assert.equal(t.total, method === 'kapida' ? 5070 : 4995);
     }
   });
 
@@ -112,7 +112,7 @@ describe('boş sepet ve diğer ödeme yöntemleri', () => {
         onlinePaymentDiscount: UNLIMITED_DISCOUNT,
       });
       assert.equal(t.onlinePaymentDiscountAmount, 0);
-      assert.equal(t.total, 2995);
+      assert.equal(t.total, 3070);
     }
   });
 });

@@ -18,7 +18,7 @@ describe('cart / mini-cart / checkout total consistency', () => {
       onlinePaymentDiscount: { percent: 3, maxAmount: null, minCartAmount: 0 },
     });
     assert.equal(checkoutCod.shippingFee, view.baseline.shippingFee);
-    assert.equal(checkoutCod.total, view.baseline.total);
+    assert.equal(checkoutCod.total, view.baseline.total + 75);
   });
 
   it('1500 TL: kargo 200; iyzico/havale/kapıda aynı (online % kapalı)', () => {

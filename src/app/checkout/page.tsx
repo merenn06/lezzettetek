@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { COUPON_CODE, normalizeCoupon } from '@/lib/coupons';
 import { resolveFreeShippingPromoCart } from '@/lib/shipping/free-shipping-promo';
+import { COD_FEE } from '@/lib/shipping';
 import { computeOrderTotals } from '@/lib/shipping/order-totals';
 import { META_EVENT_NAMES } from '@/lib/meta/constants';
 import { buildMetaEventId } from '@/lib/meta/eventId';
@@ -1227,6 +1228,11 @@ export default function CheckoutPage() {
                     />
                     <div className="min-w-0 flex-1">
                       <span className="font-extrabold text-[#111111]">Kapıda Ödeme</span>
+                      {COD_FEE > 0 && (
+                        <span className="ml-2 text-xs font-semibold text-[#242424]/75">
+                          (+{COD_FEE} TL hizmet bedeli)
+                        </span>
+                      )}
                       <p className="mt-1 text-sm text-[#242424]/70">
                         Ödemenizi teslimat sırasında kargo görevlisine nakit veya kredi kartı ile yapabilirsiniz.
                       </p>
