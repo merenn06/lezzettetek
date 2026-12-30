@@ -60,19 +60,15 @@
     0 0 16px rgba(251, 146, 60, 0.28);
 }
 
-@keyframes shipping-banner-blink {
-  0%,
-  100% {
-    background-color: #000000;
-  }
-  50% {
-    background-color: #d00000;
+@keyframes advantage-marquee {
+  to {
+    transform: translate3d(-50%, 0, 0);
   }
 }
 
-.shipping-banner-blink {
-  background-color: #000000;
-  animation: shipping-banner-blink 1.8s ease-in-out infinite;
+.advantage-marquee-track {
+  animation: advantage-marquee 60s linear infinite;
+  will-change: transform;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -80,9 +76,12 @@
     animation: none;
   }
 
-  .shipping-banner-blink {
+  .advantage-marquee {
+    overflow-x: auto;
+  }
+
+  .advantage-marquee-track {
     animation: none;
-    background-color: #d00000;
   }
 }
 

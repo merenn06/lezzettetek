@@ -1021,7 +1021,7 @@ export default function CheckoutPage() {
                     )}
                   </div>
 
-                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_7.5rem]">
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <div>
                       <label htmlFor="city" className="mb-1 block text-sm font-extrabold text-[#111111]">
                         İl <span className="text-red-500">*</span>
@@ -1058,21 +1058,6 @@ export default function CheckoutPage() {
                       {errors.district && (
                         <p className="mt-1 text-sm text-red-500">{errors.district}</p>
                       )}
-                    </div>
-
-                    <div className="md:col-span-2 lg:col-span-1">
-                      <label htmlFor="postalCode" className="mb-1 block text-sm font-extrabold text-[#111111]">
-                        Posta Kodu
-                      </label>
-                      <input
-                        type="text"
-                        id="postalCode"
-                        name="postalCode"
-                        value={formData.postalCode}
-                        onChange={handleInputChange}
-                        className={inputClass(false)}
-                        placeholder="34000"
-                      />
                     </div>
                   </div>
 

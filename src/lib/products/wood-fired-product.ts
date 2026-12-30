@@ -25,8 +25,9 @@ export function isWoodFiredProduct(product: { id?: string | null; slug?: string 
 }
 
 const NO_ADDED_SUGAR_SLUGS = new Set<string>(['urun-kabak-puresi']);
+const PROMO_RIBBON_SLUGS = new Set<string>(['urun-besli-enginar', 'dogranmis_enginar']);
 
-export type RightRibbonLabel = 'ODUN ATEŞİNDE' | 'İLAVE ŞEKER İÇERMEZ';
+export type RightRibbonLabel = 'ODUN ATEŞİNDE' | 'İLAVE ŞEKER İÇERMEZ' | 'PROMOSYON';
 
 export function getRightRibbonLabel(product: {
   id?: string | null;
@@ -35,5 +36,6 @@ export function getRightRibbonLabel(product: {
   if (isWoodFiredProduct(product)) return 'ODUN ATEŞİNDE';
   const slug = product.slug?.trim();
   if (slug && NO_ADDED_SUGAR_SLUGS.has(slug)) return 'İLAVE ŞEKER İÇERMEZ';
+  if (slug && PROMO_RIBBON_SLUGS.has(slug)) return 'PROMOSYON';
   return null;
 }

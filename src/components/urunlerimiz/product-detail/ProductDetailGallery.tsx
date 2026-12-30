@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import Image from 'next/image';
 import { ZoomIn } from 'lucide-react';
 import ProductImageSlider from '@/components/ProductImageSlider';
-import PromoSeal from '@/components/urunlerimiz/PromoSeal';
+import WoodFiredRibbon from '@/components/urunlerimiz/WoodFiredRibbon';
 import ProductDetailImageLightbox from '@/components/urunlerimiz/product-detail/ProductDetailImageLightbox';
 import { useSiteHeaderOffset } from '@/components/urunlerimiz/product-detail/useSiteHeaderOffset';
 
@@ -54,7 +54,7 @@ export default function ProductDetailGallery({
                 onActiveIndexChange={setActiveIndex}
               />
             </div>
-            {showPromoSeal && <PromoSeal size="detail" />}
+            {showPromoSeal && <WoodFiredRibbon label="PROMOSYON" />}
             <span
               className="pointer-events-none absolute bottom-3 right-3 inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/92 text-[#35452E] shadow-sm ring-1 ring-[#E8E2D8]/80 transition-colors group-hover:bg-[#F7F3E8] md:bottom-4 md:right-4"
               aria-hidden

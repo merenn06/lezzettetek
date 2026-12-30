@@ -12,10 +12,9 @@ import { useCart } from '@/contexts/CartContext';
 import { useFlyToCart } from '@/contexts/FlyToCartContext';
 import RetailProductCard from '@/components/urunlerimiz/RetailProductCard';
 import ProductsTrendyolBand from '@/components/urunlerimiz/ProductsTrendyolBand';
-import StoreAdvantageStrip from '@/components/urunlerimiz/StoreAdvantageStrip';
 import StoreCategorySidebar from '@/components/urunlerimiz/StoreCategorySidebar';
 import StoreMobileCategoryRail from '@/components/urunlerimiz/StoreMobileCategoryRail';
-import FreeShippingAnnouncementBanner from '@/components/urunlerimiz/FreeShippingAnnouncementBanner';
+import TopCampaignArea from '@/components/urunlerimiz/TopCampaignArea';
 import SearchParamsSync, { type StoreSearchParams } from './SearchParamsSync';
 
 type ProductSort = 'default' | 'name-asc' | 'name-desc' | 'price-asc' | 'price-desc';
@@ -222,8 +221,7 @@ export default function UrunlerimizClient({
         <SearchParamsSync onChange={handleSearchParams} />
       </Suspense>
       <h1 className="sr-only">Bahçeden Sofranıza — Tek Lezzet Ürünleri</h1>
-      <FreeShippingAnnouncementBanner />
-      <StoreAdvantageStrip shipLabel="Üyeliksiz kolay sipariş" />
+      <TopCampaignArea />
 
       <div className="mx-auto flex w-full max-w-[1600px] gap-0 lg:gap-10">
         <StoreCategorySidebar
@@ -233,8 +231,8 @@ export default function UrunlerimizClient({
           onSelectCategory={setActiveCategory}
         />
 
-        <main className="min-w-0 flex-1 px-4 py-5 md:px-6 md:py-8 lg:px-8">
-          <div className="mb-5 flex flex-col gap-3 md:mb-7 md:flex-row md:items-end md:justify-between">
+        <main className="min-w-0 flex-1 px-4 pb-5 pt-3 md:px-6 md:py-8 lg:px-8">
+          <div className="mb-3 flex flex-col gap-2 md:mb-7 md:flex-row md:items-end md:justify-between">
             <div>
               <h2 className="font-playfair text-2xl font-semibold text-[#242424] md:text-3xl">
                 {sectionTitle}

@@ -13,7 +13,6 @@ import FreeShippingPromoBadge from '@/components/urunlerimiz/FreeShippingPromoBa
 import ProductImageSlider from '@/components/ProductImageSlider';
 import CityRibbon from '@/components/urunlerimiz/CityRibbon';
 import WoodFiredRibbon from '@/components/urunlerimiz/WoodFiredRibbon';
-import PromoSeal, { productHasPromoSeal } from '@/components/urunlerimiz/PromoSeal';
 import BuyNowButton from '@/components/cart/BuyNowButton';
 import { useBuyNow } from '@/hooks/useBuyNow';
 
@@ -39,14 +38,12 @@ export default function RetailProductCard(props: RetailProductCardProps) {
   const promoActive = useFreeShippingPromoActive();
 
   const promoBadge = !isWholesale ? getProductPromoBadge(product) : null;
-  const promoSeal = !isWholesale && productHasPromoSeal(product);
   const unitPrice = !isWholesale ? getRetailUnitPrice(product) : null;
   const volumeLabel = !isWholesale ? getRetailProductVolumeLabel(product) : null;
   const pieceAndVolumeLabel = [unitPrice?.pieceCountLabel, volumeLabel].filter(Boolean).join(' ');
   // Sol üstteki kampanya rozetiyle çakışmasın
   const city = !isWholesale && !promoBadge ? getProductCity(product) : null;
-  // Sağ üstteki promosyon damgasıyla çakışmasın
-  const rightRibbonLabel = !isWholesale && !promoSeal ? getRightRibbonLabel(product) : null;
+  const rightRibbonLabel = !isWholesale ? getRightRibbonLabel(product) : null;
   const hasPrice = !isWholesale && typeof product.price === 'number';
   const compareAt =
     !isWholesale && typeof product.compare_at_price === 'number' ? product.compare_at_price : null;
@@ -61,7 +58,6 @@ export default function RetailProductCard(props: RetailProductCardProps) {
             href={detailHref}
             className="absolute inset-0 flex items-center justify-center p-2 md:p-3"
           >
-            {promoSeal && <PromoSeal />}
             {promoBadge && (
               <span className="absolute left-0 top-2 z-10 rounded-r-full bg-[#B59A62] px-2.5 py-0.5 text-[10px] font-semibold tracking-wide text-white md:text-[11px]">
                 {promoBadge.label}
