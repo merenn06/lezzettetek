@@ -29,7 +29,8 @@ const SLUG_PIECE_CONFIG: Record<string, SlugPieceConfig> = {
   'urun-buyuk-sapli-kalp': { divisor: 8, pieceCountLabel: '7-8 adet' },
   'byk-sapsz-enginar-kalbi': { divisor: 14, pieceCountLabel: '13-14 adet' },
   'urun-sapsiz-kalp': { divisor: 11, pieceCountLabel: '10-11 adet' },
-  'urun-dogranmis-kereviz': { divisor: 6, pieceCountLabel: '6 adet' },
+  'urun-kereviz': { divisor: 6, pieceCountLabel: '6 adet' },
+  'urun-dogranmis-kereviz': { divisor: 7, pieceCountLabel: '7 adet' },
 };
 
 const SLUG_VOLUME_CC: Record<string, string> = {
@@ -37,7 +38,9 @@ const SLUG_VOLUME_CC: Record<string, string> = {
   'urun-kapya-biberli-domates-salcasi': '660cc',
   'urun-tekli-misir': '425cc',
   'urun-borulce': '660cc',
+  'urun-sevketibostan': '660cc',
   'urun-kabak-puresi': '425cc',
+  'urun-tekli-enginar-tursusu': '425cc',
   'urun-tekli-bamya-tursusu': '660cc',
   'urun-tekli-sarimsak-tursusu': '425cc',
   'urun-tekli-karisik-tursu': '660cc',

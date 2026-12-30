@@ -8,10 +8,16 @@ export function parseCategoryFilterParam(value: string | null | undefined): Cate
   return trimmed;
 }
 
+const SLUG_CATEGORY_FALLBACK: Record<string, string> = {
+  'urun-tekli-enginar-tursusu': 'tursular',
+};
+
 export function productMatchesCategoryFilter(
-  product: Pick<Product, 'category'>,
+  product: Pick<Product, 'category' | 'slug'>,
   filter: CategoryFilterId
 ): boolean {
   if (filter === 'all') return true;
-  return product.category?.slug === filter;
+  if (product.category?.slug === filter) return true;
+  const slug = product.slug?.trim();
+  return Boolean(slug && SLUG_CATEGORY_FALLBACK[slug] === filter);
 }

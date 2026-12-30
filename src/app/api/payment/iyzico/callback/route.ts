@@ -169,6 +169,8 @@ export async function POST(req: NextRequest): Promise<Response> {
             payment_token: token,
             payment_status: 'failed',
             iyzico_payment_id: result.paymentId || null,
+            payment_error_code: result.errorCode || null,
+            payment_error_message: errorMessage,
           })
           .eq('id', orderId)
           .in('status', [...IYZICO_PAYABLE_CAPTURE_STATUSES])
@@ -426,15 +428,9 @@ export async function POST(req: NextRequest): Promise<Response> {
         payment_token: token,
         payment_status: 'failed',
         iyzico_payment_id: paymentId || null,
+        payment_error_code: result.errorCode || null,
+        payment_error_message: failureMessage,
       };
-
-      // Store error message if we have a column for it
-      if (result.errorMessage) {
-        updateData.payment_error_message = result.errorMessage;
-      }
-      if (result.errorCode) {
-        updateData.payment_error_code = result.errorCode;
-      }
 
       try {
         const { data: failedRows } = await sb

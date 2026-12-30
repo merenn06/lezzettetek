@@ -33,6 +33,7 @@ import {
 } from '@/lib/cart/buy-now-session';
 import { getEligibleProductSubtotalForShipping } from '@/lib/cart/shipping-subtotal';
 import { evaluateJarMinimum } from '@/lib/cart/minimum-jars';
+import { validateOnlinePaymentEmail } from '@/lib/payment/online-payment-email';
 import { isMarketProduct, MARKET_SALES_CHANNEL } from '@/lib/manav/market-product';
 
 const META_PIXEL_READY_EVENT = 'meta-pixel-ready';
@@ -111,6 +112,7 @@ export default function CheckoutPage() {
   const [showIyzicoForm, setShowIyzicoForm] = useState(false);
   const [iyzicoFormContent, setIyzicoFormContent] = useState<string | null>(null);
   const iyzicoContainerRef = useRef<HTMLDivElement>(null);
+  const apiErrorRef = useRef<HTMLDivElement>(null);
   const [couponInput, setCouponInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
   const [couponError, setCouponError] = useState<string | null>(null);
@@ -336,6 +338,11 @@ export default function CheckoutPage() {
     }
   }, [showIyzicoForm, iyzicoFormContent]);
 
+  // Hata kutusu sayfanın üstünde; buton altta kaldığı için kutuyu görünür yap
+  useEffect(() => {
+    if (!apiError) return;
+    apiErrorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [apiError]);
 
   const handleInputChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
@@ -365,6 +372,15 @@ export default function CheckoutPage() {
       ...prev,
       [name]: value,
     }));
+
+    // E-posta kuralı ödeme yöntemine bağlı; eski uyarı kalmasın
+    if (name === 'paymentMethod' && errors.email) {
+      setErrors((prev) => {
+        const newErrors = { ...prev };
+        delete newErrors.email;
+        return newErrors;
+      });
+    }
   };
 
   const handleApplyCoupon = () => {
@@ -394,8 +410,11 @@ export default function CheckoutPage() {
     if (!formData.phone.trim()) {
       newErrors.phone = 'Telefon numarası gereklidir';
     }
-    // Email is optional, but if provided, it must be valid
-    if (formData.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+    // Online ödemede e-posta zorunlu; diğer yöntemlerde isteğe bağlı ama girildiyse geçerli olmalı
+    if (formData.paymentMethod === 'siteden-odeme') {
+      const emailCheck = validateOnlinePaymentEmail(formData.email);
+      if (!emailCheck.ok) newErrors.email = emailCheck.error;
+    } else if (formData.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
       newErrors.email = 'Geçerli bir e-posta adresi giriniz';
     }
 
@@ -478,6 +497,7 @@ export default function CheckoutPage() {
 
     if (!TURNSTILE_SITE_KEY) {
       setApiError('Güvenlik doğrulaması yapılandırılmamış. Sipariş gönderilemez.');
+      submitLockRef.current = false;
       return;
     }
 
@@ -611,9 +631,10 @@ export default function CheckoutPage() {
           }),
         });
 
-        const iyzicoResult = await iyzicoResponse.json();
+        // Sunucu JSON dışı yanıt verirse (ör. 502) müşteri yine anlaşılır bir uyarı görür
+        const iyzicoResult = await iyzicoResponse.json().catch(() => ({}));
 
-        if (!iyzicoResponse.ok || !iyzicoResult.ok) {
+        if (!iyzicoResponse.ok || !iyzicoResult.ok || !iyzicoResult.checkoutFormContent) {
           if (
             iyzicoResponse.status === 409 &&
             (iyzicoResult.code === 'ORDER_TOTAL_CHANGED' ||
@@ -628,7 +649,7 @@ export default function CheckoutPage() {
                 `Ödeme tutarı değişti.${suffix} Lütfen sayfayı yenileyip tekrar deneyin.`
             );
           }
-          throw new Error(iyzicoResult.error || 'Ödeme formu oluşturulurken bir hata oluştu');
+          throw new Error(iyzicoResult.error || 'Ödeme formu açılamadı. Lütfen tekrar deneyin.');
         }
 
         // Show iyzico form
@@ -880,7 +901,11 @@ export default function CheckoutPage() {
 
         {/* Error Alert */}
         {apiError && (
-          <div className="mb-6 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg flex items-center">
+          <div
+            ref={apiErrorRef}
+            role="alert"
+            className="mb-6 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg flex items-center"
+          >
             <svg
               className="w-5 h-5 mr-2 flex-shrink-0"
               fill="none"
@@ -904,8 +929,9 @@ export default function CheckoutPage() {
               {/* 1. Contact Info */}
               <CheckoutSection title="İletişim Bilgileri">
                 <p className="mb-4 text-sm text-[#242424]/80 lg:mb-3">
-                  Üye olmadan sipariş verebilirsiniz. Ad soyad ve cep telefonu zorunludur; e-posta
-                  isteğe bağlıdır.
+                  {isIyzicoPayment
+                    ? 'Üye olmadan sipariş verebilirsiniz. Online kartla ödemede ad soyad, cep telefonu ve e-posta zorunludur.'
+                    : 'Üye olmadan sipariş verebilirsiniz. Ad soyad ve cep telefonu zorunludur; e-posta isteğe bağlıdır.'}
                 </p>
                 <div className="space-y-4 lg:space-y-3">
                   <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -951,7 +977,7 @@ export default function CheckoutPage() {
 
                   <div>
                     <label htmlFor="email" className="mb-1 block text-sm font-extrabold text-[#111111]">
-                      E-posta Adresi
+                      E-posta Adresi{isIyzicoPayment && <span className="text-red-500"> *</span>}
                     </label>
                     <input
                       type="email"
@@ -961,7 +987,7 @@ export default function CheckoutPage() {
                       value={formData.email}
                       onChange={handleInputChange}
                       className={inputClass(Boolean(errors.email))}
-                      placeholder="ornek@email.com (isteğe bağlı)"
+                      placeholder={isIyzicoPayment ? 'ornek@email.com' : 'ornek@email.com (isteğe bağlı)'}
                     />
                     {errors.email && (
                       <p className="mt-1 text-sm text-red-500">{errors.email}</p>

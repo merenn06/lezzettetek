@@ -30,6 +30,15 @@ describe('canCreateShipment — ödeme yöntemi', () => {
     );
   });
 
+  it('iyzico ödemesi başarısız siparişte kargo oluşturulamaz', () => {
+    assert.equal(
+      canCreateShipment(
+        baseOrder({ status: 'payment_failed', payment_status: 'failed' })
+      ),
+      false
+    );
+  });
+
   it('iyzico ödenmiş siparişte kargo oluşturulabilir', () => {
     assert.equal(
       canCreateShipment(

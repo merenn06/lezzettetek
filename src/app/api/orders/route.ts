@@ -17,6 +17,11 @@ import { supabase } from "@/lib/supabaseClient";
 import { computeOrderTotals } from "@/lib/shipping/order-totals";
 import { resolveOnlinePaymentDiscountParams } from "@/lib/payment/online-discount-math";
 import { fetchOnlinePaymentDiscountSettings } from "@/lib/payment/online-discount-settings.server";
+import {
+  ONLINE_PAYMENT_EMAIL_ERROR_CODE,
+  OnlinePaymentEmailError,
+  validateOnlinePaymentEmail,
+} from "@/lib/payment/online-payment-email";
 import { createOrderPaymentAccessToken } from "@/lib/payment/order-payment-access";
 import { createOrderViewAccessToken } from "@/lib/orders/order-access-token";
 import { resolveCustomBoxesFromPayload } from "@/lib/custom-box/resolve-order";
@@ -123,6 +128,13 @@ function validateRequest(body: any): asserts body is CheckoutRequestBody {
     throw new Error(
       "Geçersiz payment_method. Sadece 'havale', 'kapida', 'iyzico' veya 'cod' olabilir."
     );
+  }
+
+  // Online ödemede e-posta zorunlu; sipariş kaydı oluşmadan reddedilir.
+  if (body.payment_method === "iyzico") {
+    const emailCheck = validateOnlinePaymentEmail(body.email);
+    if (!emailCheck.ok) throw new OnlinePaymentEmailError(emailCheck.error);
+    body.email = emailCheck.email;
   }
 
   const invoiceType = body.invoice_type || "individual";
@@ -441,6 +453,13 @@ export async function POST(req: Request) {
       return NextResponse.json(
         { success: false, error: error.message },
         { status: error.statusCode }
+      );
+    }
+
+    if (error instanceof OnlinePaymentEmailError) {
+      return NextResponse.json(
+        { success: false, code: ONLINE_PAYMENT_EMAIL_ERROR_CODE, error: error.message },
+        { status: 400 }
       );
     }
 

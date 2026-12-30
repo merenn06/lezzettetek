@@ -17,6 +17,16 @@ import {
   IYZICO_NOT_PAID_PAYMENT_STATUS_OR,
   IYZICO_PAYABLE_CAPTURE_STATUSES,
 } from '@/lib/payment/iyzico-payable-order';
+import {
+  iyzicoFailureCustomerMessage,
+  recordIyzicoInitializeFailure,
+  type IyzicoFailure,
+} from '@/lib/payment/iyzico-initialize-failure';
+import {
+  ONLINE_PAYMENT_EMAIL_ERROR_CODE,
+  validateOnlinePaymentEmail,
+} from '@/lib/payment/online-payment-email';
+import { restoreCustomBoxStockForCancelledOrder } from '@/lib/custom-box/restore-order-stock';
 
 const sb = supabase!;
 
@@ -24,6 +34,9 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest): Promise<Response> {
+  // Yetki kontrolünden sonra atanır; öncesindeki hatalar siparişi değiştirmez.
+  let recordFailure: ((failure: IyzicoFailure) => Promise<void>) | null = null;
+
   try {
     if (isOnlinePaymentDiscountLocalPreview()) {
       return NextResponse.json(
@@ -105,6 +118,25 @@ export async function POST(req: NextRequest): Promise<Response> {
       return NextResponse.json(
         { ok: false, error: paymentAuth.error },
         { status: paymentAuth.httpStatus }
+      );
+    }
+
+    recordFailure = async (failure) => {
+      try {
+        if (await recordIyzicoInitializeFailure(sb, order, failure)) {
+          await restoreCustomBoxStockForCancelledOrder(String(order.id));
+        }
+      } catch (recordErr) {
+        console.error('[iyzico-initialize] Başarısız ödeme kaydı hatası:', recordErr);
+      }
+    };
+
+    const buyerEmail = validateOnlinePaymentEmail(order.email || order.customer_email);
+    if (!buyerEmail.ok) {
+      await recordFailure({ code: ONLINE_PAYMENT_EMAIL_ERROR_CODE, message: buyerEmail.error });
+      return NextResponse.json(
+        { ok: false, code: ONLINE_PAYMENT_EMAIL_ERROR_CODE, error: buyerEmail.error },
+        { status: 400 }
       );
     }
 
@@ -268,7 +300,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       name: customerName,
       surname,
       gsmNumber,
-      email: order.email || order.customer_email || `${order.id}@temp.local`,
+      email: buyerEmail.email,
       identityNumber: '11111111111',
       registrationAddress: order.address || '-',
       ip:
@@ -309,6 +341,9 @@ export async function POST(req: NextRequest): Promise<Response> {
       });
     } catch (basketErr) {
       console.error('[iyzico-initialize] Basket build error', basketErr);
+      await recordFailure({
+        message: basketErr instanceof Error ? basketErr.message : 'Ödeme sepeti oluşturulamadı.',
+      });
       return NextResponse.json(
         {
           ok: false,
@@ -351,14 +386,18 @@ export async function POST(req: NextRequest): Promise<Response> {
       basketId: request.basketId,
       callbackUrl: request.callbackUrl,
       buyerId: request.buyer.id,
-      buyerEmail: request.buyer.email,
       basketItemsCount: request.basketItems.length,
     });
     const result = await createCheckoutForm(iyzipay, request);
 
-    if (!result || result.status !== 'success') {
+    if (!result || result.status !== 'success' || !result.checkoutFormContent) {
       const errorMessage = result?.errorMessage || 'Ödeme formu oluşturulamadı';
       const errorCode = result?.errorCode;
+      const customerMessage = iyzicoFailureCustomerMessage({
+        code: errorCode,
+        message: result?.errorMessage,
+      });
+      await recordFailure({ code: errorCode, message: errorMessage });
       
       // Check for credential mismatch error
       if (errorCode === '1001' || errorMessage.includes('api bilgileri bulunamadı')) {
@@ -376,10 +415,8 @@ export async function POST(req: NextRequest): Promise<Response> {
         return NextResponse.json(
           { 
             ok: false, 
-            error: `API bilgileri bulunamadı. ${isSandbox ? 'Sandbox' : 'Live'} ortamı için doğru API key'lerini kullandığınızdan emin olun. İyzico panelinden API bilgilerinizi kontrol edin.`,
+            error: customerMessage,
             errorCode,
-            environment: isSandbox ? 'sandbox' : 'live',
-            result 
           },
           { status: 500 }
         );
@@ -387,8 +424,8 @@ export async function POST(req: NextRequest): Promise<Response> {
       
       console.error('[iyzico-initialize] iyzico initialize failed:', errorMessage, 'Full result:', JSON.stringify(result));
       return NextResponse.json(
-        { ok: false, error: errorMessage, result },
-        { status: 500 }
+        { ok: false, error: customerMessage, errorCode },
+        { status: 502 }
       );
     }
 
@@ -407,6 +444,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
       if (tokenSaveError) {
         console.error('[iyzico-initialize] payment_token kaydı başarısız:', tokenSaveError);
+        await recordFailure({ message: 'Ödeme oturumu siparişe bağlanamadı.' });
         return NextResponse.json(
           { ok: false, error: 'Ödeme oturumu siparişe bağlanamadı.' },
           { status: 500 }
@@ -427,8 +465,9 @@ export async function POST(req: NextRequest): Promise<Response> {
     console.error('[iyzico-initialize] Initialize payment error:', error);
     const errorStack = error?.stack || undefined;
     console.error('[iyzico-initialize] Error stack:', errorStack);
+    await recordFailure?.({ message: error?.message || 'Bilinmeyen bir hata oluştu.' });
     return NextResponse.json(
-      { ok: false, error: error?.message || 'Bilinmeyen bir hata oluştu.' },
+      { ok: false, error: iyzicoFailureCustomerMessage({}) },
       { status: 500 }
     );
   }

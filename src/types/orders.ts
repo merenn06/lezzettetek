@@ -57,6 +57,8 @@ export type Order = {
   payment_provider?: string | null;
   payment_token?: string | null;
   payment_status?: string | null;
+  payment_error_code?: string | null;
+  payment_error_message?: string | null;
   paid_at?: string | null;
   iyzico_payment_id?: string | null;
   postal_code?: string | null;

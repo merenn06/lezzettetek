@@ -184,6 +184,7 @@ function getStatusBadge(status: string): { label: string; className: string } {
     tamamlandı: { label: 'Tamamlandı', className: 'bg-green-100 text-green-800' },
     tamamlandi: { label: 'Tamamlandı', className: 'bg-green-100 text-green-800' },
     iptal: { label: 'İptal', className: 'bg-red-100 text-red-800' },
+    payment_failed: { label: 'Ödeme Başarısız', className: 'bg-red-100 text-red-800' },
   };
 
   return statusMap[status] || { label: status, className: 'bg-gray-100 text-gray-800' };
@@ -225,6 +226,9 @@ function getPaymentStatusBadge(paymentMethod: string, paymentStatus: string | nu
   if (isOnline) {
     if (status === 'paid') {
       return { label: 'Online ödeme - Paid', className: 'bg-green-100 text-green-800' };
+    }
+    if (status === 'failed') {
+      return { label: 'Ödeme Başarısız', className: 'bg-red-100 text-red-800' };
     }
     return { label: `Online ödeme - ${status}`, className: 'bg-yellow-100 text-yellow-800' };
   }
@@ -550,6 +554,14 @@ export default async function AdminSiparisDetayPage({ params }: Props) {
                     </span>
                   );
                 })()}
+                {order!.payment_status === 'failed' &&
+                  order!.payment_error_message &&
+                  !isIyzicoPaidPriceManualReview(order) && (
+                    <p className="text-sm text-red-800">
+                      Hata nedeni: {order!.payment_error_message}
+                      {order!.payment_error_code ? ` (kod: ${order!.payment_error_code})` : ''}
+                    </p>
+                  )}
               </div>
             </div>
 

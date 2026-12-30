@@ -40,6 +40,7 @@ function getStatusBadge(status: string): { label: string; className: string } {
     tamamlandı: { label: 'Tamamlandı', className: 'bg-green-100 text-green-800' },
     tamamlandi: { label: 'Tamamlandı', className: 'bg-green-100 text-green-800' },
     iptal: { label: 'İptal', className: 'bg-red-100 text-red-800' },
+    payment_failed: { label: 'Ödeme Başarısız', className: 'bg-red-100 text-red-800' },
   };
 
   return statusMap[status] || { label: status, className: 'bg-gray-100 text-gray-800' };

@@ -3,7 +3,15 @@
  * Eşleştirme yalnızca slug ile yapılır; listede olmayan üründe kuşak çıkmaz.
  * Veritabanındaki `origin` alanından bağımsızdır.
  */
-export type ProductCity = 'AYDIN' | 'BALIKESİR' | 'İZMİR' | 'KASTAMONU' | 'ADANA' | 'SİİRT' | 'AFYON';
+export type ProductCity =
+  | 'AYDIN'
+  | 'BALIKESİR'
+  | 'İZMİR'
+  | 'KASTAMONU'
+  | 'ADANA'
+  | 'SİİRT'
+  | 'AFYON'
+  | 'ADAPAZARI';
 
 const SLUGS_BY_CITY: Record<ProductCity, readonly string[]> = {
   AYDIN: [
@@ -66,6 +74,8 @@ const SLUGS_BY_CITY: Record<ProductCity, readonly string[]> = {
     'urun-enginar-damitma-suyu-1lt',
     'tek-lezzet-enginar-damitma-suyu',
     '995-enginar-damitma-4',
+    // Enginar turşusu
+    'urun-tekli-enginar-tursusu',
   ],
   BALIKESİR: [
     'urun-tombul-bamya',
@@ -135,6 +145,7 @@ const SLUGS_BY_CITY: Record<ProductCity, readonly string[]> = {
   ],
   SİİRT: ['urun-uzum-pekmezi'],
   AFYON: ['urun-kabak-puresi'],
+  ADAPAZARI: ['urun-vakumlu-balkabagi'],
 };
 
 const CITY_BY_SLUG = new Map<string, ProductCity>(
